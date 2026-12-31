@@ -119,7 +119,10 @@ class DBConfigService {
 	 * @return list<ExternalMountInfo>
 	 */
 	public function getMountsForUserAndPath(string $userId, array $groupIds, string $path, bool $forChildren): array {
-		$path = str_replace('/' . $userId . '/files', '', $path);
+		$userFolder = '/' . $userId . '/files';
+		if (str_starts_with($path, $userFolder)) {
+			$path = substr($path, strlen($userFolder));
+		}
 		$path = rtrim($path, '/');
 		if ($path === '') {
 			$nonChildPath = '/';

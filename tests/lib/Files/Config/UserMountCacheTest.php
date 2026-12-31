@@ -11,6 +11,7 @@ namespace Test\Files\Config;
 use OC\DB\Exceptions\DbalException;
 use OC\DB\QueryBuilder\Literal;
 use OC\Files\Cache\Cache;
+use OC\Files\Cache\CacheEntry;
 use OC\Files\Config\UserMountCache;
 use OC\Files\Mount\MountPoint;
 use OC\Files\Storage\Storage;
@@ -23,9 +24,11 @@ use OCP\Files\Config\Event\UserMountAddedEvent;
 use OCP\Files\Config\Event\UserMountRemovedEvent;
 use OCP\Files\Config\Event\UserMountUpdatedEvent;
 use OCP\Files\Config\ICachedMountInfo;
+use OCP\Files\NotFoundException;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IDBConnection;
+use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Server;
 use Psr\Log\LoggerInterface;
@@ -647,6 +650,133 @@ class UserMountCacheTest extends TestCase {
 		$this->assertEquals('/asd/', $this->cache->getMountForPath($user, '/asd/')->getMountPoint());
 		$this->assertEquals('/asd/foo/', $this->cache->getMountForPath($user, '/asd/foo/bar/')->getMountPoint());
 		$this->assertEquals('/asd/foo/', $this->cache->getMountForPath($user, '/asd/foo/')->getMountPoint());
+	}
+
+	public function testGetMountForPathAfterChanges(): void {
+		$user = $this->userManager->get('u1');
+		$find = fn (string $path): string => $this->cache->getMountForPath($user, $path)->getMountPoint();
+
+		[$storage, $rootId] = $this->getStorage(10);
+		$root = new MountPoint($storage, '/u1/');
+		$shareA = new MountPoint($storage, '/u1/files/a/');
+		$shareB = new MountPoint($storage, '/u1/files/b/');
+
+		$this->cache->registerMounts($user, [$root, $shareA]);
+		$this->assertSame('/u1/files/a/', $find('/u1/files/a/file'));
+		$this->assertSame('/u1/', $find('/u1/files/b/file'));
+
+		$this->cache->registerMounts($user, [$root, $shareB]);
+		$this->assertSame('/u1/', $find('/u1/files/a/file'));
+		$this->assertSame('/u1/files/b/', $find('/u1/files/b/file'));
+
+		$this->cache->removeMount('/u1/files/b/', $user);
+		$this->cache->getMountsForUser($user);
+		$this->assertSame('/u1/', $find('/u1/files/b/file'));
+
+		$this->cache->addMount($user, '/u1/files/c/', new CacheEntry([
+			'storage' => $storage->getCache()->getNumericStorageId(),
+			'fileid' => $rootId,
+			'path' => '',
+		]), 'dummy');
+		$this->cache->getMountsForUser($user);
+		$this->assertSame('/u1/files/c/', $find('/u1/files/c/file'));
+	}
+
+	public function testGetMountForPathAfterReload(): void {
+		$user = $this->userManager->get('u1');
+		[$storage] = $this->getStorage(10);
+		$this->cache->registerMounts($user, [new MountPoint($storage, '/u1/'), new MountPoint($storage, '/u1/files/a/')]);
+		$this->assertSame('/u1/files/a/', $this->cache->getMountForPath($user, '/u1/files/a/file')->getMountPoint());
+
+		$query = $this->connection->getQueryBuilder();
+		$query->delete('mounts')
+			->where($query->expr()->eq('mount_point_hash', $query->createNamedParameter(hash('xxh128', '/u1/files/a/'))))
+			->executeStatement();
+		$this->clearCache();
+		$this->cache->getMountsForUser($user);
+
+		$this->assertSame('/u1/', $this->cache->getMountForPath($user, '/u1/files/a/file')->getMountPoint());
+	}
+
+	public function testGetMountForPathLooksUpMountPointsOnce(): void {
+		$user = $this->userManager->get('u1');
+		[$storage] = $this->getStorage(10);
+		$this->cache->registerMounts($user, [new MountPoint($storage, '/u1/'), new MountPoint($storage, '/u1/files/a/')]);
+
+		$connection = $this->createMock(IDBConnection::class);
+		$connection->expects($this->exactly(2))
+			->method('getQueryBuilder')
+			->willReturnCallback($this->connection->getQueryBuilder(...));
+		$cache = new UserMountCache(
+			$connection,
+			$this->userManager,
+			$this->createMock(LoggerInterface::class),
+			$this->createMock(IEventLogger::class),
+			$this->eventDispatcher,
+		);
+
+		for ($i = 0; $i < 3; $i++) {
+			$this->assertSame('/u1/files/a/', $cache->getMountForPath($user, '/u1/files/a/file')->getMountPoint());
+			$this->assertSame('/u1/', $cache->getMountForPath($user, '/u1/files/b')->getMountPoint());
+		}
+	}
+
+	public function testGetMountForPathAfterChangesWithoutLoadedMounts(): void {
+		$user = $this->userManager->get('u1');
+		$find = fn (): string => $this->cache->getMountForPath($user, '/u1/files/a/file')->getMountPoint();
+		[$storage, $rootId] = $this->getStorage(10);
+		$this->cache->registerMounts($user, [new MountPoint($storage, '/u1/'), new MountPoint($storage, '/u1/files/a/')]);
+		$this->cache->clear();
+		$this->assertSame('/u1/files/a/', $find());
+
+		$this->cache->removeMount('/u1/files/a/', $user);
+		$this->assertSame('/u1/', $find());
+
+		$this->cache->addMount($user, '/u1/files/a/', new CacheEntry([
+			'storage' => $storage->getCache()->getNumericStorageId(),
+			'fileid' => $rootId,
+			'path' => '',
+		]), 'dummy');
+		$this->assertSame('/u1/files/a/', $find());
+
+		$this->cache->removeMount('/u1/files/a/');
+		$this->cache->removeMount('/u1/');
+		$this->expectException(NotFoundException::class);
+		$find();
+	}
+
+	#[\PHPUnit\Framework\Attributes\TestWith([-1, '/u1/files/a/'])]
+	#[\PHPUnit\Framework\Attributes\TestWith([999999, '/u1/'])]
+	public function testGetMountForPathOfMountWithoutRoot(int $rootId, string $expected): void {
+		$user = $this->userManager->get('u1');
+		[$storage] = $this->getStorage(10);
+		$this->cache->registerMounts($user, [new MountPoint($storage, '/u1/')]);
+		$this->cache->addMount($user, '/u1/files/a/', new CacheEntry(['storage' => -1, 'fileid' => $rootId, 'path' => '']), 'dummy');
+		$this->cache->clear();
+
+		$this->assertSame($expected, $this->cache->getMountForPath($user, '/u1/files/a/file')->getMountPoint());
+	}
+
+	public static function dataRemoveMounts(): array {
+		return [
+			'user' => [static fn (UserMountCache $cache, IUser $user) => $cache->removeUserMounts($user)],
+			'storage of the user' => [static fn (UserMountCache $cache, IUser $user) => $cache->removeUserStorageMount(10, $user->getUID())],
+			'storage' => [static fn (UserMountCache $cache) => $cache->remoteStorageMounts(10)],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataRemoveMounts')]
+	public function testGetMountForPathAfterRemovingMounts(\Closure $removeMounts): void {
+		$user = $this->userManager->get('u1');
+		[$storage] = $this->getStorage(10);
+		$this->cache->registerMounts($user, [new MountPoint($storage, '/u1/')]);
+		$this->cache->clear();
+		$this->assertSame('/u1/', $this->cache->getMountForPath($user, '/u1/files')->getMountPoint());
+
+		$removeMounts($this->cache, $user);
+
+		$this->expectException(NotFoundException::class);
+		$this->cache->getMountForPath($user, '/u1/files');
 	}
 
 	public function testGetMountsInPath(): void {

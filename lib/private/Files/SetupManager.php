@@ -87,6 +87,12 @@ class SetupManager implements ISetupManager {
 	 * @var array<string, int>
 	 */
 	private array $setupMountProviderPaths = [];
+	/**
+	 * Number of mounts that were set up one by one, per user and provider
+	 *
+	 * @var array<string, array<string, int>>
+	 */
+	private array $partialSetupCounts = [];
 	private ICache $cache;
 	private bool $listeningForProviders;
 	private array $fullSetupRequired = [];
@@ -95,6 +101,7 @@ class SetupManager implements ISetupManager {
 	private bool $optimizeAuthoritativeProviders;
 	private const int SETUP_WITH_CHILDREN = 1;
 	private const int SETUP_WITHOUT_CHILDREN = 0;
+	private const int MAX_PARTIAL_SETUPS = 10;
 
 	private bool $updatingProviders = false;
 
@@ -264,15 +271,17 @@ class SetupManager implements ISetupManager {
 
 	/**
 	 * Update the cached mounts for all non-authoritative mount providers for a user.
+	 *
+	 * @return bool false if there are mounts that can't be found through the mount cache
 	 */
-	private function updateNonAuthoritativeProviders(IUser $user): void {
+	private function updateNonAuthoritativeProviders(IUser $user): bool {
 		if (isset($this->usersMountsUpdated[$user->getUID()])) {
-			return;
+			return true;
 		}
 
 		// prevent recursion loop from when getting mounts from providers ends up setting up the filesystem
 		if ($this->updatingProviders) {
-			return;
+			return true;
 		}
 		$this->updatingProviders = true;
 
@@ -286,11 +295,21 @@ class SetupManager implements ISetupManager {
 			)
 		);
 		$providerNames = array_map(fn (IMountProvider $provider) => get_class($provider), $nonAuthoritativeProviders);
-		$mount = $this->mountProviderCollection->getUserMountsForProviderClasses($user, $providerNames);
-		$this->userMountCache->registerMounts($user, $mount, $providerNames);
+		$mounts = $this->mountProviderCollection->getUserMountsForProviderClasses($user, $providerNames);
+		$this->userMountCache->registerMounts($user, $mounts, $providerNames);
 
 		$this->usersMountsUpdated[$user->getUID()] = true;
 		$this->updatingProviders = false;
+		return $this->canCacheMounts($mounts);
+	}
+
+	/**
+	 * Mounts without a scanned root are not part of the mount cache
+	 *
+	 * @param IMountPoint[] $mounts
+	 */
+	private function canCacheMounts(array $mounts): bool {
+		return array_all($mounts, static fn (IMountPoint $mount): bool => $mount->getStorageRootId() !== -1);
 	}
 
 	#[Override]
@@ -373,6 +392,7 @@ class SetupManager implements ISetupManager {
 				$homeMount->getStorage()->getScanner()->scan('');
 				$this->eventLogger->end('fs:setup:user:home:scan');
 			}
+			$this->ensureFilesFolder($user, $homeMount, $isHomeScanned);
 			$this->eventLogger->end('fs:setup:user:home');
 
 			$event = new UserHomeSetupEvent($user, $homeMount);
@@ -392,6 +412,23 @@ class SetupManager implements ISetupManager {
 		$this->listenForNewMountProviders();
 
 		$this->eventLogger->end('fs:setup:user:onetime');
+	}
+
+	/**
+	 * Creates the files folder of a home storage that does not have one yet.
+	 *
+	 * A home mount from the mount cache is only checked when the cached mounts
+	 * of the user were updated in the same request.
+	 */
+	private function ensureFilesFolder(IUser $user, IMountPoint $homeMount, bool $isHomeCached): void {
+		if ($isHomeCached && !isset($this->usersMountsUpdated[$user->getUID()])) {
+			return;
+		}
+
+		$storage = $homeMount->getStorage();
+		if ($storage !== null && !$storage->file_exists('files')) {
+			$storage->mkdir('files');
+		}
 	}
 
 	/**
@@ -417,7 +454,10 @@ class SetupManager implements ISetupManager {
 		});
 		$this->registerMounts($user, $mounts, $newProviders);
 
-		$this->markUserMountsCached($user);
+		$nonAuthoritativeMounts = array_filter($mounts, static fn (IMountPoint $mount): bool => !is_a($mount->getMountProvider(), IAuthoritativeMountProvider::class, true));
+		if ($this->canCacheMounts($nonAuthoritativeMounts)) {
+			$this->markUserMountsCached($user);
+		}
 		$this->eventLogger->end('fs:setup:user:full:post');
 	}
 
@@ -529,8 +569,7 @@ class SetupManager implements ISetupManager {
 		}
 
 		if ($this->fullSetupRequired($user)) {
-			if ($this->optimizeAuthoritativeProviders) {
-				$this->updateNonAuthoritativeProviders($user);
+			if ($this->optimizeAuthoritativeProviders && $this->updateNonAuthoritativeProviders($user)) {
 				$this->markUserMountsCached($user);
 			} else {
 				$this->setupForUser($user);
@@ -552,12 +591,17 @@ class SetupManager implements ISetupManager {
 
 		try {
 			$cachedMount = $this->userMountCache->getMountForPath($user, $path);
+			if (!$this->isSetupStarted($user)) {
+				$isHomeMount = $cachedMount->getMountPoint() === '/' . $user->getUID() . '/';
+				$this->oneTimeUserSetup($user, $isHomeMount ? $cachedMount : null);
+				if ($cachedMount->getMountPoint() !== rtrim($path, '/') . '/') {
+					$cachedMount = $this->userMountCache->getMountForPath($user, $path);
+				}
+			}
 		} catch (NotFoundException $e) {
 			$this->setupForUser($user);
 			return;
 		}
-
-		$this->oneTimeUserSetup($user, $cachedMount->getMountPoint() === '/' . $user->getUID() . '/' ? $cachedMount : null);
 
 		$this->eventLogger->start('fs:setup:user:path', "Setup $path filesystem for user");
 		$this->eventLogger->start('fs:setup:user:path:find', "Find mountpoint for $path");
@@ -578,7 +622,9 @@ class SetupManager implements ISetupManager {
 				return;
 			}
 
-			if (is_a($mountProvider, IPartialMountProvider::class, true)) {
+			$partialSetupCount = $this->partialSetupCounts[$user->getUID()][$mountProvider] ?? 0;
+			if ($partialSetupCount < self::MAX_PARTIAL_SETUPS && is_a($mountProvider, IPartialMountProvider::class, true)) {
+				$this->partialSetupCounts[$user->getUID()][$mountProvider] = $partialSetupCount + 1;
 				$rootId = $cachedMount->getRootId();
 				$rootMetadata = $this->fileAccess->getByFileId($rootId);
 				if (!$rootMetadata) {
@@ -597,6 +643,8 @@ class SetupManager implements ISetupManager {
 					)
 				);
 			} else {
+				/** @var class-string<IMountProvider> $mountProvider */
+				$this->dropPartialMountsForUser($user, [$mountProvider]);
 				$currentProviders[] = $mountProvider;
 				$setupProviders[] = $mountProvider;
 				$fullProviderMounts[] = $this->mountProviderCollection->getUserMountsForProviderClasses($user, [$mountProvider]);
@@ -619,7 +667,7 @@ class SetupManager implements ISetupManager {
 				return;
 			}
 
-			/** @var array<class-string<IMountProvider>, ICachedMountInfo[]> $authoritativeCachedMounts */
+			/** @var array<class-string<IMountProvider>, list<ICachedMountInfo>> $authoritativeCachedMounts */
 			$authoritativeCachedMounts = [];
 			foreach ($subCachedMounts as $cachedMount) {
 				/** @var class-string<IMountProvider> $mountProvider */
@@ -661,18 +709,18 @@ class SetupManager implements ISetupManager {
 						$rootsMetadata[$id] = $fileMetadata;
 					}
 				}
-				$this->setupMountProviderPaths[$mountPoint] = self::SETUP_WITH_CHILDREN;
+				if (array_diff($rootIds, array_keys($rootsMetadata)) !== []) {
+					$setupProviders = array_values(array_diff($setupProviders, $currentProviders));
+					$this->setupForUser($user);
+					$this->eventLogger->end('fs:setup:user:path');
+					return;
+				}
+				$this->setupMountProviderPaths[rtrim($path, '/') . '/'] = self::SETUP_WITH_CHILDREN;
 				foreach ($authoritativeCachedMounts as $providerClass => $cachedMounts) {
-					$providerArgs = array_values(array_filter(array_map(
-						static function (ICachedMountInfo $info) use ($rootsMetadata) {
-							$rootMetadata = $rootsMetadata[$info->getRootId()] ?? null;
-
-							return $rootMetadata
-								? new MountProviderArgs($info, $rootMetadata)
-								: null;
-						},
+					$providerArgs = array_map(
+						static fn (ICachedMountInfo $info): MountProviderArgs => new MountProviderArgs($info, $rootsMetadata[$info->getRootId()]),
 						$cachedMounts
-					)));
+					);
 					$authoritativeMounts[] = $this->mountProviderCollection->getUserMountsFromProviderByPath(
 						$providerClass,
 						$path,
@@ -718,9 +766,9 @@ class SetupManager implements ISetupManager {
 	}
 
 	/**
-	 * @param string $path
 	 * @param string[] $providers
 	 */
+	#[Override]
 	public function setupForProvider(string $path, array $providers): void {
 		$user = $this->getUserForPath($path);
 		if (!$user) {
@@ -744,8 +792,7 @@ class SetupManager implements ISetupManager {
 		}
 
 		if (!$providersAreAuthoritative && $this->fullSetupRequired($user)) {
-			if ($this->optimizeAuthoritativeProviders) {
-				$this->updateNonAuthoritativeProviders($user);
+			if ($this->optimizeAuthoritativeProviders && $this->updateNonAuthoritativeProviders($user)) {
 				$this->markUserMountsCached($user);
 			} else {
 				$this->setupForUser($user);
@@ -756,6 +803,11 @@ class SetupManager implements ISetupManager {
 		$this->eventLogger->start('fs:setup:user:providers', 'Setup filesystem for ' . implode(', ', $providers));
 
 		$this->oneTimeUserSetup($user);
+
+		if (!$this->lockdownManager->canAccessFilesystem()) {
+			$this->eventLogger->end('fs:setup:user:providers');
+			return;
+		}
 
 		// home providers are always used
 		$providers = array_filter($providers, function (string $provider) {
@@ -794,6 +846,7 @@ class SetupManager implements ISetupManager {
 		$this->setupUsersComplete = [];
 		$this->setupUserMountProviders = [];
 		$this->setupMountProviderPaths = [];
+		$this->partialSetupCounts = [];
 		$this->fullSetupRequired = [];
 		$this->usersMountsUpdated = [];
 		$this->rootSetup = false;

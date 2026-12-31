@@ -1059,15 +1059,17 @@ class OC {
 			// NOTE: This will be replaced to use OCP
 			$userSession = Server::get(\OC\User\Session::class);
 			$userSession->listen('\OC\User', 'postLogin', function ($loggedInUser, $loginName, $password, bool $isTokenLogin) use ($userSession) {
+				// A token login does not prove knowledge of the password. Clients without cookies
+				// also do it with every request, so their mounts are set up when they are needed.
+				if ($isTokenLogin) {
+					return;
+				}
 				if (!defined('PHPUNIT_RUN') && $userSession->isLoggedIn() && ($user = $userSession->getUser()) !== null) {
-					// A token login does not prove knowledge of the password
-					if (!$isTokenLogin) {
-						// reset brute force delay for this IP address and username
-						$uid = $user->getUID();
-						$request = Server::get(IRequest::class);
-						$throttler = Server::get(IThrottler::class);
-						$throttler->resetDelay($request->getRemoteAddress(), 'login', ['user' => $uid]);
-					}
+					// reset brute force delay for this IP address and username
+					$uid = $user->getUID();
+					$request = Server::get(IRequest::class);
+					$throttler = Server::get(IThrottler::class);
+					$throttler->resetDelay($request->getRemoteAddress(), 'login', ['user' => $uid]);
 
 					Server::get(ISetupManager::class)->setupForUser($user);
 				}

@@ -13,6 +13,8 @@ use OCA\Files_External\Lib\Auth\AuthMechanism;
 use OCA\Files_External\Lib\Backend\Backend;
 use OCA\Files_External\Lib\DefinitionParameter;
 use OCA\Files_External\Lib\StorageConfig;
+use OCP\IUser;
+use PHPUnit\Framework\Attributes\TestWith;
 
 class StorageConfigTest extends \Test\TestCase {
 	public function testJsonSerialization(): void {
@@ -56,5 +58,17 @@ class StorageConfigTest extends \Test\TestCase {
 		$this->assertSame(['user1', 'user2'], $json['applicableUsers']);
 		$this->assertSame(['group1', 'group2'], $json['applicableGroups']);
 		$this->assertSame(['preview' => false], $json['mountOptions']);
+	}
+
+	#[TestWith(['/', '/alice/files/'])]
+	#[TestWith(['folder', '/alice/files/folder/'])]
+	#[TestWith(['/folder/sub/', '/alice/files/folder/sub/'])]
+	public function testGetMountPointForUser(string $mountPoint, string $expected): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('alice');
+		$storageConfig = new StorageConfig(1);
+		$storageConfig->setMountPoint($mountPoint);
+
+		$this->assertSame($expected, $storageConfig->getMountPointForUser($user));
 	}
 }

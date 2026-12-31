@@ -26,6 +26,7 @@ use OCP\Files\Config\IUserMountCache;
 use OCP\Files\Config\MountProviderArgs;
 use OCP\Files\Mount\IMountManager;
 use OCP\Files\Mount\IMountPoint;
+use OCP\Files\NotFoundException;
 use OCP\Files\Storage\IStorageFactory;
 use OCP\IAppConfig;
 use OCP\ICache;
@@ -60,6 +61,7 @@ class SetupManagerTest extends TestCase {
 	private string $userId;
 	private string $path;
 	private string $mountPoint;
+	private bool $canAccessFilesystem = true;
 
 	#[\Override]
 	protected function setUp(): void {
@@ -102,11 +104,12 @@ class SetupManagerTest extends TestCase {
 		$logger = $this->createMock(LoggerInterface::class);
 		$config = $this->createMock(IConfig::class);
 		$config->method('getSystemValueBool')->willReturn(false);
+		$config->method('getSystemValueInt')->willReturnArgument(1);
 		$shareDisableChecker = $this->createMock(ShareDisableChecker::class);
 		$appManager = $this->createMock(IAppManager::class);
 		$this->fileAccess = $this->createMock(FileAccess::class);
 
-		$this->lockdownManager->method('canAccessFilesystem')->willReturn(true);
+		$this->lockdownManager->method('canAccessFilesystem')->willReturnCallback(fn (): bool => $this->canAccessFilesystem);
 
 		$this->setupManager = new SetupManager(
 			$eventLogger,
@@ -268,6 +271,114 @@ class SetupManagerTest extends TestCase {
 		$this->mountProviderCollection->method('getHomeMountForUser')->willReturn($homeMount);
 
 		$this->setupManager->setupForPath($this->path, false);
+	}
+
+	#[TestWith([false, true])]
+	#[TestWith([true, false])]
+	public function testSetupForUserCreatesMissingFilesFolder(bool $hasFilesFolder, bool $expectCreation): void {
+		$homeMount = $this->getHomeMountWithFilesFolder($hasFilesFolder, $expectCreation);
+		$this->mountProviderCollection->method('getHomeMountForUser')->willReturn($homeMount);
+
+		$this->setupManager->setupForUser($this->user);
+	}
+
+	#[TestWith([true])]
+	#[TestWith([false])]
+	public function testSetupForPathCreatesMissingFilesFolderAfterMountUpdate(bool $mountsUpdated): void {
+		$cachedMount = $this->getCachedMountInfo("/{$this->userId}/", 42);
+		$cachedMount->method('getStorageId')->willReturn(10);
+		$this->userMountCache->method('getMountForPath')->willReturn($cachedMount);
+		$this->fileAccess->method('getByFileId')->willReturn($this->createMock(CacheEntry::class));
+		$homeMount = $this->getHomeMountWithFilesFolder(false, $mountsUpdated);
+		$homeMount->method('getNumericStorageId')->willReturn(10);
+		$this->mountProviderCollection->method('getHomeMountForUser')->willReturn($homeMount);
+		if ($mountsUpdated) {
+			(new \ReflectionProperty(SetupManager::class, 'usersMountsUpdated'))
+				->setValue($this->setupManager, [$this->userId => true]);
+		}
+
+		$this->setupManager->setupForPath($this->path);
+	}
+
+	private function getHomeMountWithFilesFolder(bool $hasFilesFolder, bool $expectCreation): IMountPoint&MockObject {
+		$storage = $this->createMock(Storage::class);
+		$storage->method('file_exists')->with('files')->willReturn($hasFilesFolder);
+		$storage->expects($expectCreation ? $this->once() : $this->never())
+			->method('mkdir')
+			->with('files');
+		$homeMount = $this->createMock(IMountPoint::class);
+		$homeMount->method('getStorage')->willReturn($storage);
+		$homeMount->method('getStorageRootId')->willReturn(42);
+		return $homeMount;
+	}
+
+	#[TestWith(['/'])]
+	#[TestWith(['/files/'])]
+	public function testSetupForPathUsesMountAddedDuringHomeSetup(string $previousMountPoint): void {
+		$homeMount = $this->getCachedMountInfo("/{$this->userId}$previousMountPoint", 1);
+		$addedMount = $this->getCachedMountInfo($this->mountPoint, 42);
+		$this->userMountCache->method('getMountForPath')
+			->willReturnOnConsecutiveCalls($homeMount, $addedMount);
+		$this->fileAccess->method('getByFileId')
+			->with(42)
+			->willReturn($this->createMock(CacheEntry::class));
+
+		$this->mountProviderCollection->expects($this->once())
+			->method('getUserMountsFromProviderByPath')
+			->with(SetupManagerTestPartialMountProvider::class, $this->path, false)
+			->willReturn([$this->createMock(IMountPoint::class)]);
+
+		$this->setupManager->setupForPath($this->path);
+	}
+
+	public function testSetupForPathSetsUpUserIfMountIsRemovedDuringHomeSetup(): void {
+		$this->userMountCache->expects($this->exactly(2))
+			->method('getMountForPath')
+			->willReturnOnConsecutiveCalls($this->getCachedMountInfo($this->mountPoint, 42), $this->throwException(new NotFoundException()));
+
+		$this->setupManager->setupForPath("{$this->path}/file");
+
+		$this->assertTrue($this->setupManager->isSetupComplete($this->user));
+	}
+
+	#[TestWith([42, false])]
+	#[TestWith([-1, true])]
+	public function testSetupForPathSetsUpUserIfAMountIsNotScanned(int $rootId, bool $expectFullSetup): void {
+		(new \ReflectionProperty(SetupManager::class, 'optimizeAuthoritativeProviders'))->setValue($this->setupManager, true);
+		(new \ReflectionProperty(SetupManager::class, 'fullSetupRequired'))->setValue($this->setupManager, [$this->userId => true]);
+		$mount = $this->createMock(IMountPoint::class);
+		$mount->method('getStorageRootId')->willReturn($rootId);
+		$mount->method('getMountPoint')->willReturn($this->mountPoint);
+		$mount->method('getMountProvider')->willReturn(SetupManagerTestFullMountProvider::class);
+		$this->mountManager->method('getAll')->willReturn([$this->mountPoint => $mount]);
+		$this->mountProviderCollection->method('getProviders')->willReturn([new SetupManagerTestFullMountProvider()]);
+		$this->mountProviderCollection->method('getUserMountsForProviderClasses')->willReturn([$mount]);
+		$this->userMountCache->method('getMountForPath')
+			->willReturn($this->getCachedMountInfo("/{$this->userId}/", 1, SetupManagerTestFullMountProvider::class));
+
+		$this->cache->expects($expectFullSetup ? $this->never() : $this->once())->method('set');
+
+		$this->setupManager->setupForPath($this->path);
+
+		$this->assertSame($expectFullSetup, $this->setupManager->isSetupComplete($this->user));
+	}
+
+	public function testSetupForPathSetsUpWholeProviderAfterManyPaths(): void {
+		$this->userMountCache->method('getMountForPath')
+			->willReturnCallback(fn (IUser $user, string $path): ICachedMountInfo => $this->getCachedMountInfo($path . '/', 42));
+		$this->fileAccess->method('getByFileId')->willReturn($this->createMock(CacheEntry::class));
+
+		$this->mountProviderCollection->expects($this->exactly(10))
+			->method('getUserMountsFromProviderByPath')
+			->willReturn([]);
+		$this->mountProviderCollection->expects($this->once())
+			->method('getUserMountsForProviderClasses')
+			->with($this->user, [SetupManagerTestPartialMountProvider::class])
+			->willReturn([$this->createMock(IMountPoint::class)]);
+
+		for ($i = 0; $i < 20; $i++) {
+			$this->setupManager->setupForPath($this->path . $i);
+		}
 	}
 
 	/**
@@ -489,6 +600,49 @@ class SetupManagerTest extends TestCase {
 		$this->setupManager->setupForPath($this->path, true);
 		$this->setupManager->setupForPath($childPath, false);
 		$this->setupManager->setupForPath($childPath, true);
+	}
+
+	public function testSetupForPathWithChildrenSetsUpUserIfAMountHasNoRoot(): void {
+		$this->userMountCache->method('getMountForPath')
+			->willReturn($this->getCachedMountInfo("/{$this->userId}/", 1, SetupManagerTestFullMountProvider::class));
+		$this->userMountCache->method('getMountsInPath')
+			->willReturn([$this->getCachedMountInfo("{$this->path}/share/", 42), $this->getCachedMountInfo("{$this->path}/unavailable/", -1)]);
+		$this->fileAccess->method('getByFileIds')->willReturn([42 => $this->createMock(CacheEntry::class)]);
+		$this->mountProviderCollection->expects($this->once())
+			->method('addMountForUser')
+			->willReturnCallback(function (IUser $user, IMountManager $mountManager, callable $providerFilter): array {
+				$this->assertTrue($providerFilter(SetupManagerTestFullMountProvider::class));
+				$this->assertTrue($providerFilter(SetupManagerTestPartialMountProvider::class));
+				return [];
+			});
+
+		$this->setupManager->setupForPath($this->path, true);
+
+		$this->assertTrue($this->setupManager->isSetupComplete($this->user));
+	}
+
+	public function testSetupForPathWithChildrenDoesNotCoverOtherFolders(): void {
+		$otherPath = "/{$this->userId}/files/other/share";
+		$homeMount = $this->getCachedMountInfo("/{$this->userId}/", 1, SetupManagerTestFullMountProvider::class);
+		$childMount = $this->getCachedMountInfo("{$this->path}/share/", 42);
+		$otherMount = $this->getCachedMountInfo("$otherPath/", 43);
+		$this->userMountCache->method('getMountForPath')
+			->willReturnCallback(fn (IUser $user, string $path): ICachedMountInfo => $path === $otherPath ? $otherMount : $homeMount);
+		$this->userMountCache->method('getMountsInPath')->willReturn([$childMount]);
+		$this->fileAccess->method('getByFileIds')->willReturn([42 => $this->createMock(CacheEntry::class)]);
+		$this->fileAccess->method('getByFileId')->willReturn($this->createMock(CacheEntry::class));
+
+		$setupPaths = [];
+		$this->mountProviderCollection->method('getUserMountsFromProviderByPath')
+			->willReturnCallback(function (string $provider, string $path) use (&$setupPaths): array {
+				$setupPaths[] = $path;
+				return [];
+			});
+
+		$this->setupManager->setupForPath($this->path, true);
+		$this->setupManager->setupForPath($otherPath);
+
+		$this->assertSame([$this->path, $otherPath], $setupPaths);
 	}
 
 	/**
@@ -722,6 +876,18 @@ class SetupManagerTest extends TestCase {
 
 		$this->setupManager->setupForProvider($this->path,
 			[SetupManagerTestFullMountProvider::class]);
+	}
+
+	public function testSetupForProviderWithoutFilesystemAccess(): void {
+		$this->canAccessFilesystem = false;
+
+		$this->mountProviderCollection->expects($this->never())
+			->method('getUserMountsForProviderClasses');
+
+		$this->setupManager->setupForProvider($this->path,
+			[SetupManagerTestFullMountProvider::class]);
+
+		$this->assertTrue($this->setupManager->isSetupComplete($this->user));
 	}
 
 	private function getAddMountCheckCallback(InvokedCount $invokedCount, $expectations): \Closure {

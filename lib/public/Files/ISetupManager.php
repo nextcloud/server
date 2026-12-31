@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCP\Files;
 
 use OCP\AppFramework\Attribute\Consumable;
+use OCP\Files\Config\IMountProvider;
 use OCP\IUser;
 
 /**
@@ -50,6 +51,21 @@ interface ISetupManager {
 	 * @since 34.0.0
 	 */
 	public function setupForPath(string $path, bool $includeChildren = false): void;
+
+	/**
+	 * Set up all mounts that the given mount providers have for the user a path
+	 * belongs to.
+	 *
+	 * Use this instead of several calls to `setupForPath` when many mounts of the
+	 * same provider are going to be accessed.
+	 *
+	 * @param string $path Path starting with the user id, e.g. `/alice/files`
+	 * @param list<class-string<IMountProvider>> $providers
+	 * @throws \OCP\HintException
+	 * @throws \OC\ServerNotAvailableException
+	 * @since 36.0.0
+	 */
+	public function setupForProvider(string $path, array $providers): void;
 
 	/**
 	 * Get whether the file system is already setup for a specific user.
