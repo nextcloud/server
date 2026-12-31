@@ -391,6 +391,31 @@ class NotificationTest extends TestCase {
 		$this->notification->setIcon($icon);
 	}
 
+	public static function dataHasChannel(): array {
+		return [
+			'no lists' => [[], [], ['email' => true, 'push' => true]],
+			'excluded' => [['email'], [], ['email' => false, 'push' => true]],
+			'included' => [[], ['push'], ['email' => false, 'push' => true]],
+			'included with duplicates' => [[], ['push', 'push'], ['email' => false, 'push' => true]],
+			'excluded wins over included' => [['push'], ['push', 'email'], ['email' => true, 'push' => false]],
+			'excluded and others included' => [['email'], ['push'], ['email' => false, 'push' => true, 'custom' => false]],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataHasChannel')]
+	public function testHasChannel(array $excluded, array $included, array $expected): void {
+		$this->assertSame($this->notification, $this->notification->setExcludedChannels($excluded));
+		$this->assertSame($this->notification, $this->notification->setIncludedChannels($included));
+
+		foreach ($expected as $channel => $hasChannel) {
+			$this->assertSame($hasChannel, $this->notification->hasChannel($channel), 'Wrong result for channel ' . $channel);
+		}
+	}
+
+	public function testHasChannelWithoutLists(): void {
+		$this->assertTrue($this->notification->hasChannel('email'));
+	}
+
 	public function testCreateAction(): void {
 		$action = $this->notification->createAction();
 		$this->assertInstanceOf(IAction::class, $action);
