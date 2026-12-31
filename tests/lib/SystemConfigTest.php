@@ -47,4 +47,16 @@ class SystemConfigTest extends TestCase {
 			'jwt_header' => 'AuthorizationJwt',
 		], $systemConfig->getFilteredValue('eurooffice'));
 	}
+
+	public function testGetFilteredValueMasksTheGlobalSiteSelectorJwtKey(): void {
+		$this->config->method('getValue')
+			->willReturnMap([
+				['config_extra_sensitive_values', [], []],
+				['gss.jwt.key', '', 'a-shared-signing-key'],
+			]);
+
+		$systemConfig = new SystemConfig($this->config);
+
+		$this->assertSame(IConfig::SENSITIVE_VALUE, $systemConfig->getFilteredValue('gss.jwt.key'));
+	}
 }
