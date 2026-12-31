@@ -122,6 +122,36 @@ final readonly class FederationSharingService {
 	}
 
 	/**
+	 * Sends one OCM SHARE_UNSHARED notification per source to the remote recipient's OCM /notifications endpoint
+	 *
+	 * @param list<ShareSource> $sources
+	 */
+	public function sendUnshare(string $shareId, ShareRecipient $recipient, array $sources): void {
+		if (!$this->sharingManager->isApiEnabled()) {
+			$this->logger->debug('Unified sharing is disabled, not sending unshare for share {shareId}', ['shareId' => $shareId]);
+			return;
+		}
+
+		if ($recipient->instance === null || $recipient->secret === null || $recipient->id === null) {
+			return;
+		}
+
+		$remote = $this->cloudIdManager->getCloudId($recipient->value, $recipient->instance)->getRemote();
+		foreach ($sources as $source) {
+			$remoteSourceType = $this->getRemoteSourceType($source->class);
+			if (!$remoteSourceType instanceof IShareSourceTypeRemote) {
+				continue;
+			}
+
+			$providerId = self::getProviderId($shareId, $recipient->id, $remoteSourceType->getResourceType(), $source->value);
+			$this->sendNotification($remote, 'SHARE_UNSHARED', $remoteSourceType->getResourceType(), $providerId, [
+				'sharedSecret' => $recipient->secret,
+				'message' => 'resource is no longer shared with you',
+			]);
+		}
+	}
+
+	/**
 	 * Format: unified:{shareId}:{recipientId}:{resourceType}:{sourceValue}
 	 *
 	 * The resource type keeps provider IDs unique when sources of different types have the same value.
@@ -152,6 +182,38 @@ final readonly class FederationSharingService {
 		}
 
 		return ['shareId' => $shareId, 'recipientId' => $recipientId, 'resourceType' => $resourceType, 'sourceValue' => $sourceValue];
+	}
+
+	/**
+	 * Sends an OCM notification to the remote instance's OCM /notifications endpoint
+	 *
+	 * @param array<string, mixed> $notificationData
+	 */
+	private function sendNotification(string $remote, string $notificationType, string $resourceType, string $providerId, array $notificationData): void {
+		$notification = $this->federationFactory->getCloudFederationNotification();
+		$notification->setMessage($notificationType, $resourceType, $providerId, $notificationData);
+
+		try {
+			$response = $this->federationProviderManager->sendCloudNotification($remote, $notification);
+		} catch (OCMProviderException $ocmProviderException) {
+			$this->logger->warning('Failed to send {notificationType} for {providerId} to {remote}', [
+				'notificationType' => $notificationType,
+				'providerId' => $providerId,
+				'remote' => $remote,
+				'exception' => $ocmProviderException,
+			]);
+			return;
+		}
+
+		if ($response->getStatusCode() !== Http::STATUS_CREATED) {
+			$this->logger->warning('Remote rejected {notificationType} for {providerId} with status {status}', [
+				'notificationType' => $notificationType,
+				'providerId' => $providerId,
+				'remote' => $remote,
+				'status' => $response->getStatusCode(),
+				'body' => $response->getBody(),
+			]);
+		}
 	}
 
 	/**
