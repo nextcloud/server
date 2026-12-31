@@ -19,6 +19,7 @@ use OCP\Files\Node;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
+use OCP\Lockdown\ILockdownManager;
 use OCP\Notification\AlreadyProcessedException;
 use OCP\Notification\INotification;
 use OCP\Notification\UnknownNotificationException;
@@ -31,12 +32,14 @@ class NotifierTest extends TestCase {
 	protected IComment&MockObject $comment;
 	protected Notifier $notifier;
 	protected string $lc = 'tlh_KX';
+	protected bool $canAccessFilesystem = true;
 
 	#[\Override]
 	protected function setUp(): void {
 		parent::setUp();
 
 		$this->notifier = $this->createInstanceWithMocks(Notifier::class);
+		$this->getAutoMock(ILockdownManager::class)->method('canAccessFilesystem')->willReturnCallback(fn (): bool => $this->canAccessFilesystem);
 
 		$this->notification = $this->createMock(INotification::class);
 		$this->comment = $this->createMock(IComment::class);
@@ -475,6 +478,19 @@ class NotifierTest extends TestCase {
 			->method('getDisplayName')
 			->with('huraga')
 			->willReturn($displayName);
+
+		$this->notifier->prepare($this->notification, $this->lc);
+	}
+
+	public function testPrepareWithoutFileAccess(): void {
+		$this->expectException(UnknownNotificationException::class);
+		$this->canAccessFilesystem = false;
+
+		$this->notification->method('getApp')->willReturn('comments');
+		$this->notification->method('getSubject')->willReturn('mention');
+		$this->notification->method('getSubjectParameters')->willReturn(['files', '678']);
+		$this->getAutoMock(ICommentsManager::class)->method('get')->willReturn($this->comment);
+		$this->getAutoMock(IRootFolder::class)->expects($this->never())->method('getUserFolder');
 
 		$this->notifier->prepare($this->notification, $this->lc);
 	}
