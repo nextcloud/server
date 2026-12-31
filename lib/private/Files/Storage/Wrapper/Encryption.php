@@ -196,12 +196,11 @@ class Encryption extends Wrapper {
 		}
 
 		$encryptionModule = $this->getEncryptionModule($path);
-		if ($encryptionModule) {
-			$this->keyStorage->deleteAllFileKeys($fullPath);
-		}
-
 		$result = $this->getWrapperStorage()->unlink($path);
 		if ($result) {
+			if ($encryptionModule) {
+				$this->keyStorage->deleteAllFileKeys($fullPath);
+			}
 			unset($this->unencryptedSize[$fullPath]);
 		}
 
