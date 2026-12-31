@@ -920,11 +920,6 @@
       <code><![CDATA[$response['token']]]></code>
     </PossiblyNullArgument>
   </file>
-  <file src="apps/dav/lib/CalDAV/TimezoneService.php">
-    <UndefinedMagicPropertyFetch>
-      <code><![CDATA[$vCalendar->VTIMEZONE]]></code>
-    </UndefinedMagicPropertyFetch>
-  </file>
   <file src="apps/dav/lib/CalDAV/TipBroker.php">
     <PossiblyNullArgument>
       <code><![CDATA[$objectType]]></code>
