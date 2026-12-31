@@ -59,12 +59,13 @@ class CreateSubscription extends Command {
 		$color = $input->getArgument('color') ?? $this->themingDefaults->getColorPrimary();
 		$subscriptions = $this->caldav->getSubscriptionsForUser("principals/users/$user");
 
-		$exists = array_filter($subscriptions, function ($row) use ($url) {
-			return $row['source'] === $url;
+		[$source] = CalDavBackend::splitSubscriptionSource($url);
+		$exists = array_filter($subscriptions, function ($row) use ($source) {
+			return $row['source'] === $source;
 		});
 
 		if (!empty($exists)) {
-			$output->writeln("<error>Subscription for url <$url> already exists for this user.</error>");
+			$output->writeln("<error>Subscription for url <$source> already exists for this user.</error>");
 			return self::FAILURE;
 		}
 

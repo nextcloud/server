@@ -219,11 +219,12 @@ class CalendarMigrator implements IMigrator, ISizeEstimationMigrator {
 
 			$exportData = [];
 			foreach ($subscriptions as $subscription) {
+				$password = $this->calDavBackend->getSubscriptionPassword((int)$subscription['id']);
 				$exportData[] = [
 					'uri' => $subscription[self::DAV_PROPERTY_URI],
 					'displayname' => $subscription[self::DAV_PROPERTY_DISPLAYNAME] ?? null,
 					'color' => $subscription[self::DAV_PROPERTY_CALENDAR_COLOR] ?? null,
-					'source' => $subscription[self::DAV_PROPERTY_SUBSCRIBED_SOURCE] ?? null,
+					'source' => CalDavBackend::joinSubscriptionSource($subscription[self::DAV_PROPERTY_SUBSCRIBED_SOURCE], $password),
 					'striptodos' => $subscription[self::DAV_PROPERTY_SUBSCRIBED_STRIP_TODOS] ?? null,
 					'stripalarms' => $subscription[self::DAV_PROPERTY_SUBSCRIBED_STRIP_ALARMS] ?? null,
 					'stripattachments' => $subscription[self::DAV_PROPERTY_SUBSCRIBED_STRIP_ATTACHMENTS] ?? null,
@@ -485,7 +486,7 @@ class CalendarMigrator implements IMigrator, ISizeEstimationMigrator {
 			$principalUri = self::USERS_URI_ROOT . $user->getUID();
 			$importCount = 0;
 			foreach ($subscriptions as $subscription) {
-				$output->writeln('Importing calendar subscription "' . ($subscription['displayname'] ?? $subscription['source'] ?? 'unknown') . '"');
+				$output->writeln('Importing calendar subscription "' . ($subscription['displayname'] ?? CalDavBackend::splitSubscriptionSource($subscription['source'] ?? 'unknown')[0]) . '"');
 
 				if (empty($subscription['source'])) {
 					$output->writeln('Skipping subscription without source URL');

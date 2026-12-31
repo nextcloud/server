@@ -31,6 +31,7 @@ use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\L10N\IFactory;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
+use OCP\Security\ICrypto;
 use OCP\Security\ISecureRandom;
 use OCP\Server;
 use OCP\Share\IManager as ShareManager;
@@ -136,6 +137,7 @@ abstract class AbstractCalDavBackend extends TestCase {
 			$this->federatedCalendarMapper,
 			Server::get(CustomPropertiesService::class),
 			$this->cacheFactory,
+			Server::get(ICrypto::class),
 			false,
 		);
 

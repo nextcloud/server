@@ -24,6 +24,7 @@ use OCP\IGroupManager;
 use OCP\IL10N;
 use OCP\IUser;
 use OCP\IUserManager;
+use OCP\Security\ICrypto;
 use OCP\Security\ISecureRandom;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\Group;
@@ -93,6 +94,7 @@ class PublicCalendarRootTest extends TestCase {
 			$this->federatedCalendarMapper,
 			$this->createMock(CustomPropertiesService::class),
 			$this->cacheFactory,
+			$this->createMock(ICrypto::class),
 			false,
 		);
 		$this->l10n = $this->createMock(IL10N::class);
