@@ -67,6 +67,24 @@ interface ISharingManager {
 	public function createShare(ShareAccessContext $accessContext): Share;
 
 	/**
+	 * Create a share received from a remote owner for a local recipient.
+	 *
+	 * The share is created as active, because its state is controlled by the owner's instance.
+	 *
+	 * @param non-empty-list<ShareSource> $sources
+	 * @throws ShareInvalidException
+	 * @experimental 36.0.0
+	 */
+	public function createShareFromRemote(ShareAccessContext $accessContext, ShareUser $owner, array $sources, ShareRecipient $recipient): Share;
+
+	/**
+	 * Add a source received from the remote owner to a share.
+	 *
+	 * @experimental 36.0.0
+	 */
+	public function addShareSourceFromRemote(ShareAccessContext $accessContext, Share $share, ShareSource $source): Share;
+
+	/**
 	 * Perform all updates when the owner was deleted.
 	 *
 	 * @experimental 35.0.0
