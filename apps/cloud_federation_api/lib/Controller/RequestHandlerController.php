@@ -353,6 +353,8 @@ class RequestHandlerController extends Controller {
 				if ($identity !== '') {
 					$this->ocmDiscoveryService->confirmRequestOrigin($signedRequest?->getOrigin(), $identity);
 				}
+			} catch (BadRequestException $e) {
+				return new JSONResponse($e->getReturnMessage(), Http::STATUS_BAD_REQUEST);
 			} catch (IncomingRequestException $e) {
 				$this->logger->warning('incoming request exception', ['exception' => $e]);
 				return new JSONResponse(['message' => $e->getMessage(), 'validationErrors' => []], Http::STATUS_BAD_REQUEST);
