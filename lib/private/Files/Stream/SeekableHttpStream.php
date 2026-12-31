@@ -168,6 +168,20 @@ class SeekableHttpStream implements File {
 	}
 
 	/**
+	 * @param resource $current
+	 * @throws \Exception if the read fails
+	 */
+	private function readFrom($current, int $count): string {
+		$ret = fread($current, $count);
+		// With a known size, stream_read() stops at the end, before which a blocking read only returns nothing if the
+		// connection failed
+		if ($ret === false || ($ret === '' && $this->totalSize !== null)) {
+			throw new \Exception('Failed to read the stream at offset ' . $this->offset);
+		}
+		return $ret;
+	}
+
+	/**
 	 * @return bool
 	 * @psalm-assert-if-true resource $this->current
 	 */
@@ -188,10 +202,15 @@ class SeekableHttpStream implements File {
 		if ($this->totalSize !== null && $this->offset >= $this->totalSize) {
 			return '';
 		}
-		$ret = fread($this->getCurrent(), $count);
-		// Before the end, a blocking read only returns nothing if the connection failed
-		if ($ret === false || ($ret === '' && $this->totalSize !== null)) {
-			throw new \Exception('Failed to read the stream at offset ' . $this->offset);
+		$current = $this->getCurrent();
+		try {
+			$ret = $this->readFrom($current, $count);
+		} catch (\Exception) {
+			// A server closes a connection that stays idle longer than its send timeout, for example while the reader
+			// uploads what it read before, so the read continues with a new request at the offset
+			fclose($current);
+			$this->current = null;
+			$ret = $this->readFrom($this->getCurrent(), $count);
 		}
 		$this->offset += strlen($ret);
 		return $ret;
