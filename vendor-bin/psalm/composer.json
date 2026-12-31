@@ -8,7 +8,7 @@
 		}
 	},
 	"require": {
-		"psalm/plugin-phpunit": "^0.19.7",
-		"vimeo/psalm": "^6.20"
+		"psalm/plugin-phpunit": "^1.3",
+		"vimeo/psalm": "^7"
 	}
 }

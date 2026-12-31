@@ -7,7 +7,7 @@
 use Psalm\CodeLocation;
 use Psalm\Plugin\EventHandler\AfterFunctionLikeAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterFunctionLikeAnalysisEvent;
-use Psalm\Type\TaintKindGroup;
+use Psalm\Type\TaintKind;
 
 class AppFrameworkTainter implements AfterFunctionLikeAnalysisInterface {
 	public static function afterStatementAnalysis(AfterFunctionLikeAnalysisEvent $event): ?bool {
@@ -29,8 +29,8 @@ class AppFrameworkTainter implements AfterFunctionLikeAnalysisInterface {
 			$event->getCodebase()->addTaintSource(
 				$expr_type,
 				$expr_identifier,
-				TaintKindGroup::ALL_INPUT,
-				new CodeLocation($event->getStatementsSource(), $param)
+				new CodeLocation($event->getStatementsSource(), $param),
+				TaintKind::ALL_INPUT,
 			);
 		}
 
