@@ -10700,9 +10700,6 @@
     </PossiblyNullReference>
   </file>
   <file src="lib/private/URLGenerator.php">
-    <InvalidReturnStatement>
-      <code><![CDATA[$path]]></code>
-    </InvalidReturnStatement>
     <PossiblyInvalidArgument>
       <code><![CDATA[$_REQUEST['redirect_url']]]></code>
       <code><![CDATA[$_REQUEST['redirect_url']]]></code>

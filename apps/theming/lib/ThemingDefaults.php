@@ -397,7 +397,7 @@ class ThemingDefaults extends \OC_Defaults {
 	 *
 	 * @param string $app name of the app
 	 * @param string $image filename of the image
-	 * @return bool|string false if image should not replaced, otherwise the location of the image
+	 * @return string|false false if image should not replaced, otherwise the location of the image
 	 */
 	public function replaceImagePath($app, $image) {
 		if ($app === '' || $app === 'files_sharing') {

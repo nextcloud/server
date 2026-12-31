@@ -15,6 +15,7 @@ use OCA\Theming\ThemingDefaults;
 use OCP\App\AppPathNotFoundException;
 use OCP\App\IAppManager;
 use OCP\Authentication\IApacheBackend;
+use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\INavigationManager;
@@ -33,6 +34,9 @@ class URLGenerator implements IURLGenerator {
 	private ?string $baseUrl = null;
 	private ?IAppManager $appManager = null;
 	private ?INavigationManager $navigationManager = null;
+	/** @var array<string, string>|null $imagePaths Kept for the whole request, on the command line until the cache was cleared */
+	private ?array $imagePaths = null;
+	private string $imagePathsKey = '';
 
 	public function __construct(
 		private readonly IConfig $config,
@@ -132,12 +136,39 @@ class URLGenerator implements IURLGenerator {
 		return $urlLinkTo;
 	}
 
+	/**
+	 * All known image paths are one cache entry, as every page needs dozens of them.
+	 */
+	private function getImagePathCache(): ICache {
+		return $this->cacheFactory->createDistributed('imagePath-' . md5($this->getBaseUrl()) . '-');
+	}
+
+	/**
+	 * Load the known image paths, unless the ones of the current cache entry are already loaded.
+	 * The entry gets a new name whenever the cache was cleared, so nothing reads
+	 * what a request that is still running adds to the old entry.
+	 */
+	private function loadImagePaths(): void {
+		$cache = $this->getImagePathCache();
+		$key = $cache->get('key') ?: '';
+		if ($key === '') {
+			$key = 'paths-' . bin2hex(random_bytes(8));
+			$cache->set('key', $key);
+		}
+		if ($key !== $this->imagePathsKey) {
+			$this->imagePaths = $cache->get($key) ?: [];
+			$this->imagePathsKey = $key;
+		}
+	}
+
 	#[\Override]
 	public function imagePath(string $appName, string $file): string {
-		$cache = $this->cacheFactory->createDistributed('imagePath-' . md5($this->getBaseUrl()) . '-');
 		$cacheKey = $appName . '-' . $file;
-		if ($key = $cache->get($cacheKey)) {
-			return $key;
+		if ($this->imagePaths === null || \OC::$CLI) {
+			$this->loadImagePaths();
+		}
+		if (isset($this->imagePaths[$cacheKey])) {
+			return $this->imagePaths[$cacheKey];
 		}
 
 		// Read the selected theme from the config file
@@ -203,7 +234,9 @@ class URLGenerator implements IURLGenerator {
 		}
 
 		if ($path !== '') {
-			$cache->set($cacheKey, $path);
+			$this->imagePaths[$cacheKey] = $path;
+			$cache = $this->getImagePathCache();
+			$cache->set($this->imagePathsKey, [$cacheKey => $path] + ($cache->get($this->imagePathsKey) ?: []));
 			return $path;
 		}
 
