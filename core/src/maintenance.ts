@@ -29,7 +29,10 @@ function check() {
 			// Wait 20sec before the next request
 			setTimeout(check, 20 * 1000)
 		})
-		.catch((error) => logger.error('Could not check the maintenance status', { error }))
+		.catch((error) => {
+			logger.error('Could not check the maintenance status', { error })
+			setTimeout(check, 20 * 1000)
+		})
 }
 
 // Off we go!
