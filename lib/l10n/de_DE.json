@@ -206,6 +206,7 @@
     "The share already contains the recipient." : "Freigabe enthält bereits den Empfänger.",
     "Cannot set user status for the owner of the share." : "Der Benutzerstatus für den Eigentümer der Freigabe kann nicht festgelegt werden.",
     "The source does not exist." : "Quelle existiert nicht.",
+    "The recipient is not a valid Federated Cloud ID." : "Der Empfänger ist keine gültige Federated-Cloud-ID.",
     "The recipient does not exist." : "Empfänger existiert nicht.",
     "The value must be alphanumeric, 1 to 32 characters long and may contain dashes." : "Der Wert muss alphanumerisch sein, 1 bis 32 Zeichen lang sein und kann Bindestriche enthalten.",
     "You need to add at least one source to make the share available." : "Sie müssen mindestens eine Quelle hinzufügen, um die Freigabe verfügbar zu machen.",

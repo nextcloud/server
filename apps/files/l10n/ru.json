@@ -334,6 +334,7 @@
     "A file or folder with that name already exists in this folder" : "В этой папке уже есть файл или папка с этим именем",
     "The files are locked" : "Файлы заблокированы",
     "The file does not exist anymore" : "Файла больше нет",
+    "The operation timed out but may still complete on the server. Check the destination folder later." : "Время ожидания истекло, но на сервере операция ещё может завершиться. Проверьте папку назначения позже.",
     "Moving \"{source}\" to \"{destination}\" …" : "Перемещение «{source}» в «{destination}»…",
     "_Moving %n file to \"{destination}\" …_::_Moving %n files to \"{destination}\" …_" : ["Перемещение %n файла в «{destination}»…","Перемещение %n файлов в «{destination}»…","Перемещение %n файлов в «{destination}»…","Перемещение %n файла в «{destination}»…"],
     "Copying \"{source}\" to \"{destination}\" …" : "Копирование «{source}» в «{destination}»…",
