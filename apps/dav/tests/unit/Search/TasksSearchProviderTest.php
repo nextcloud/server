@@ -13,6 +13,7 @@ use OC\Search\Filter\StringFilter;
 use OCA\DAV\CalDAV\CalDavBackend;
 use OCA\DAV\Search\TasksSearchProvider;
 use OCP\App\IAppManager;
+use OCP\IDateTimeZone;
 use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUser;
@@ -28,6 +29,8 @@ class TasksSearchProviderTest extends TestCase {
 	private IL10N&MockObject $l10n;
 	private IURLGenerator&MockObject $urlGenerator;
 	private CalDavBackend&MockObject $backend;
+	private IDateTimeZone&MockObject $dateTimeZone;
+	private \DateTimeZone $userTimeZone;
 	private TasksSearchProvider $provider;
 
 	// NO DUE NOR COMPLETED NOR SUMMARY
@@ -101,12 +104,17 @@ class TasksSearchProviderTest extends TestCase {
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->backend = $this->createMock(CalDavBackend::class);
+		$this->dateTimeZone = $this->createMock(IDateTimeZone::class);
+		$this->userTimeZone = new \DateTimeZone('Europe/Berlin');
+		$this->dateTimeZone->method('getTimeZone')
+			->willReturnCallback(fn () => $this->userTimeZone);
 
 		$this->provider = new TasksSearchProvider(
 			$this->appManager,
 			$this->l10n,
 			$this->urlGenerator,
-			$this->backend
+			$this->backend,
+			$this->dateTimeZone
 		);
 	}
 
@@ -224,6 +232,7 @@ class TasksSearchProviderTest extends TestCase {
 				$this->l10n,
 				$this->urlGenerator,
 				$this->backend,
+				$this->dateTimeZone,
 			])
 			->onlyMethods([
 				'getDeepLinkToTasksApp',
@@ -341,6 +350,7 @@ class TasksSearchProviderTest extends TestCase {
 				$this->l10n,
 				$this->urlGenerator,
 				$this->backend,
+				$this->dateTimeZone,
 			])
 			->onlyMethods([
 				'getDeepLinkToTasksApp',
@@ -387,8 +397,37 @@ class TasksSearchProviderTest extends TestCase {
 		$this->l10n->method('t')->willReturnArgument(0);
 		$this->l10n->method('l')->willReturnArgument(0);
 
-		$actual = self::invokePrivate($this->provider, 'generateSubline', [$taskComponent, $calendarInfo]);
+		$actual = self::invokePrivate($this->provider, 'generateSubline', [$taskComponent, $calendarInfo, 'john.doe']);
 		$this->assertEquals($expectedSubline, $actual);
+	}
+
+	public function testGenerateSublineInUserTimeZone(): void {
+		$this->userTimeZone = new \DateTimeZone('America/Vancouver');
+		$this->l10n->method('t')
+			->willReturnCallback(static fn (string $text, array $parameters = []): string => vsprintf($text, $parameters));
+		$this->l10n->method('l')
+			->willReturnCallback(static function (string $type, \DateTime $date, $_): string {
+				if ($type === 'time') {
+					return $date->format('H:i');
+				}
+
+				return $date->format('m-d');
+			});
+
+		$cases = [
+			// Completed in UTC: shown on the previous day in Vancouver.
+			['COMPLETED:20070707T020000Z', 'Completed on 07-06'],
+			// Due in UTC: shown on the previous evening in Vancouver.
+			['DUE:20070709T010000Z', 'Due on 07-08 by 18:00'],
+			// All-day due dates are not shifted.
+			['DUE;VALUE=DATE:20070501', 'Due on 05-01'],
+		];
+		foreach ($cases as [$property, $expected]) {
+			$ics = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:TEST\r\nBEGIN:VTODO\r\nUID:tz-test\r\nDTSTAMP:20070313T123432Z\r\n$property\r\nSUMMARY:Task title\r\nEND:VTODO\r\nEND:VCALENDAR";
+			$taskComponent = Reader::read($ics, Reader::OPTION_FORGIVING)->VTODO;
+			$actual = self::invokePrivate($this->provider, 'generateSubline', [$taskComponent, [], 'john.doe']);
+			$this->assertEquals($expected, $actual);
+		}
 	}
 
 	public static function generateSublineDataProvider(): array {

@@ -14,6 +14,7 @@ use OC\Search\Filter\StringFilter;
 use OCA\DAV\CalDAV\CalDavBackend;
 use OCA\DAV\Search\EventsSearchProvider;
 use OCP\App\IAppManager;
+use OCP\IDateTimeZone;
 use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUser;
@@ -31,6 +32,8 @@ class EventsSearchProviderTest extends TestCase {
 	private IL10N&MockObject $l10n;
 	private IURLGenerator&MockObject $urlGenerator;
 	private CalDavBackend&MockObject $backend;
+	private IDateTimeZone&MockObject $dateTimeZone;
+	private \DateTimeZone $userTimeZone;
 	private EventsSearchProvider $provider;
 
 	// NO SUMMARY
@@ -270,12 +273,17 @@ class EventsSearchProviderTest extends TestCase {
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->backend = $this->createMock(CalDavBackend::class);
+		$this->dateTimeZone = $this->createMock(IDateTimeZone::class);
+		$this->userTimeZone = new \DateTimeZone('Europe/Berlin');
+		$this->dateTimeZone->method('getTimeZone')
+			->willReturnCallback(fn () => $this->userTimeZone);
 
 		$this->provider = new EventsSearchProvider(
 			$this->appManager,
 			$this->l10n,
 			$this->urlGenerator,
-			$this->backend
+			$this->backend,
+			$this->dateTimeZone
 		);
 	}
 
@@ -395,6 +403,7 @@ class EventsSearchProviderTest extends TestCase {
 				$this->l10n,
 				$this->urlGenerator,
 				$this->backend,
+				$this->dateTimeZone,
 			])
 			->onlyMethods([
 				'getDeepLinkToCalendarApp',
@@ -502,8 +511,37 @@ class EventsSearchProviderTest extends TestCase {
 				return $date->format('m-d');
 			});
 
-		$actual = self::invokePrivate($this->provider, 'generateSubline', [$eventComponent, $calendarInfo]);
+		$actual = self::invokePrivate($this->provider, 'generateSubline', [$eventComponent, $calendarInfo, 'john.doe']);
 		$this->assertEquals($expectedSubline, $actual);
+	}
+
+	public function testGenerateSublineInUserTimeZone(): void {
+		$this->userTimeZone = new \DateTimeZone('America/Vancouver');
+		$this->l10n->method('l')
+			->willReturnCallback(static function (string $type, \DateTime $date, $_): string {
+				if ($type === 'time') {
+					return $date->format('H:i');
+				}
+
+				return $date->format('m-d');
+			});
+
+		$cases = [
+			// Stored in UTC: shown on the previous evening in Vancouver.
+			["DTSTART:20260716T010000Z\r\nDTEND:20260716T020000Z", '07-15 18:00 - 19:00'],
+			// Stored with a timezone: converted to the user's timezone.
+			["DTSTART;TZID=Europe/Berlin:20260716T090000\r\nDTEND;TZID=Europe/Berlin:20260716T100000", '07-16 00:00 - 01:00'],
+			// Floating times keep their clock time.
+			["DTSTART:20260716T090000\r\nDTEND:20260716T100000", '07-16 09:00 - 10:00'],
+			// All-day events are not shifted.
+			["DTSTART;VALUE=DATE:20260716\r\nDTEND;VALUE=DATE:20260717", '07-16'],
+		];
+		foreach ($cases as [$properties, $expected]) {
+			$ics = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Tests//\r\nBEGIN:VEVENT\r\nUID:tz-test\r\nDTSTAMP:20260101T000000Z\r\nSUMMARY:TZ\r\n$properties\r\nEND:VEVENT\r\nEND:VCALENDAR";
+			$eventComponent = Reader::read($ics, Reader::OPTION_FORGIVING)->VEVENT;
+			$actual = self::invokePrivate($this->provider, 'generateSubline', [$eventComponent, [], 'john.doe']);
+			$this->assertEquals($expected, $actual);
+		}
 	}
 
 	public static function generateSublineDataProvider(): array {

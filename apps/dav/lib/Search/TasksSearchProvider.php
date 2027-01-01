@@ -123,7 +123,7 @@ class TasksSearchProvider extends ACalendarSearchProvider {
 			} else {
 				$calendar = $subscriptionsById[$taskRow['calendarid']];
 			}
-			$subline = $this->generateSubline($component, $calendar);
+			$subline = $this->generateSubline($component, $calendar, $user->getUID());
 			$resourceUrl = $this->getDeepLinkToTasksApp($calendar['uri'], $taskRow['uri']);
 
 			$formattedResults[] = new SearchResultEntry('', $title, $subline, $resourceUrl, 'icon-checkmark', false);
@@ -153,13 +153,16 @@ class TasksSearchProvider extends ACalendarSearchProvider {
 		);
 	}
 
-	protected function generateSubline(Component $taskComponent, array $calendarInfo): string {
+	protected function generateSubline(Component $taskComponent, array $calendarInfo, string $userId): string {
 		if ($taskComponent->COMPLETED) {
-			$completedDateTime = new \DateTime($taskComponent->COMPLETED->getDateTime()->format(\DateTimeInterface::ATOM));
+			$completedDateTime = $this->getDateTimeInUserTimeZone($taskComponent->COMPLETED, $userId);
 			$formattedDate = $this->l10n->l('date', $completedDateTime, ['width' => 'medium']);
 			$formattedSubline = $this->l10n->t('Completed on %s', [$formattedDate]);
 		} elseif ($taskComponent->DUE) {
-			$dueDateTime = new \DateTime($taskComponent->DUE->getDateTime()->format(\DateTimeInterface::ATOM));
+			// All-day due dates must not be shifted into another timezone.
+			$dueDateTime = $taskComponent->DUE->hasTime()
+				? $this->getDateTimeInUserTimeZone($taskComponent->DUE, $userId)
+				: new \DateTime($taskComponent->DUE->getDateTime()->format(\DateTimeInterface::ATOM));
 			$formattedDate = $this->l10n->l('date', $dueDateTime, ['width' => 'medium']);
 
 			if ($taskComponent->DUE->hasTime()) {

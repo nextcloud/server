@@ -11,11 +11,13 @@ namespace OCA\DAV\Search;
 
 use OCA\DAV\CalDAV\CalDavBackend;
 use OCP\App\IAppManager;
+use OCP\IDateTimeZone;
 use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\Search\IProvider;
 use Sabre\VObject\Component;
 use Sabre\VObject\Component\VCalendar;
+use Sabre\VObject\Property;
 
 /**
  * Class ACalendarSearchProvider
@@ -31,13 +33,27 @@ abstract class ACalendarSearchProvider implements IProvider {
 	 * @param IL10N $l10n
 	 * @param IURLGenerator $urlGenerator
 	 * @param CalDavBackend $backend
+	 * @param IDateTimeZone $dateTimeZone
 	 */
 	public function __construct(
 		protected IAppManager $appManager,
 		protected IL10N $l10n,
 		protected IURLGenerator $urlGenerator,
 		protected CalDavBackend $backend,
+		protected IDateTimeZone $dateTimeZone,
 	) {
+	}
+
+	/**
+	 * Convert a date-time property to the user's timezone for display.
+	 *
+	 * Passing the user's timezone to getDateTime() keeps floating times at
+	 * their clock time, while UTC and TZID times keep their instant and are
+	 * then shifted into the user's timezone.
+	 */
+	protected function getDateTimeInUserTimeZone(Property $property, string $userId): \DateTime {
+		$timeZone = $this->dateTimeZone->getTimeZone(false, $userId);
+		return \DateTime::createFromInterface($property->getDateTime($timeZone)->setTimezone($timeZone));
 	}
 
 	/**
