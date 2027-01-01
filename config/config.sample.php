@@ -1040,7 +1040,21 @@ $CONFIG = [
 	'proxyexclude' => [],
 
 	/**
-	 * Allow remote servers with local addresses, e.g., in federated shares, webcal services, and more
+	 * Allow outgoing connections to remote servers with local addresses, e.g.
+	 * in federated shares, webcal services, and more.
+	 *
+	 * By default, Nextcloud refuses to connect to local hosts. This covers
+	 * ``localhost`` and other single-label hostnames, names under local
+	 * top-level domains such as ``.local`` and ``.lan``, and private or
+	 * reserved IP addresses, including addresses a hostname resolves to.
+	 * Such connections fail with a "violates local access rules" error.
+	 *
+	 * Only enable this if a service Nextcloud must reach, for example a
+	 * federated instance or a calendar server on the same local network,
+	 * cannot be reached at a public address. Users who can make Nextcloud
+	 * request a URL of their choosing can then make the server send requests
+	 * to hosts on the local network, so prefer a narrower option such as
+	 * ``davstorage_allow_local_address`` where one exists.
 	 *
 	 * Defaults to ``false``
 	 */
