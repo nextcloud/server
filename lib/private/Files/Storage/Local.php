@@ -411,7 +411,13 @@ class Local extends Common {
 			$this->checkTreeForForbiddenItems($absoluteSource);
 		}
 
+		$mtime = $this->is_file($source) ? $this->filemtime($source) : false;
+
 		if (@rename($absoluteSource, $absoluteTarget)) {
+			// PHP copies and deletes a file that is moved to another file system, which gives it a new modification time
+			if (is_int($mtime)) {
+				$this->touch($target, $mtime);
+			}
 			if ($this->caseInsensitive) {
 				if (mb_strtolower($target) === mb_strtolower($source) && !$this->file_exists($target)) {
 					return false;
@@ -433,6 +439,8 @@ class Local extends Common {
 			return false;
 		}
 
+		$this->copyMtimesFrom($source, $target);
+
 		if (!$this->unlink($source)) {
 			$logger->error('failed to delete ' . $absoluteSource . ' as part of rename fallback', [
 				'app' => 'core',
@@ -441,6 +449,28 @@ class Local extends Common {
 			return false;
 		}
 		return true;
+	}
+
+	/**
+	 * Give $target and its contents the modification times of $source, bottom-up so
+	 * that writing the children does not change the modification time of a folder
+	 */
+	private function copyMtimesFrom(string $source, string $target): void {
+		if ($this->is_dir($source)) {
+			$dh = $this->opendir($source);
+			if (is_resource($dh)) {
+				while (($file = readdir($dh)) !== false) {
+					if (!Filesystem::isIgnoredDir($file)) {
+						$this->copyMtimesFrom($source . '/' . $file, $target . '/' . $file);
+					}
+				}
+				closedir($dh);
+			}
+		}
+		$mtime = $this->filemtime($source);
+		if (is_int($mtime)) {
+			$this->touch($target, $mtime);
+		}
 	}
 
 	#[\Override]
@@ -652,7 +682,7 @@ class Local extends Common {
 
 	#[\Override]
 	public function copyFromStorage(IStorage $sourceStorage, string $sourceInternalPath, string $targetInternalPath, bool $preserveMtime = false): bool {
-		if ($this->canDoCrossStorageMove($sourceStorage)) {
+		if (!$preserveMtime && $this->canDoCrossStorageMove($sourceStorage)) {
 			// resolve any jailed paths
 			while ($sourceStorage->instanceOfStorage(Jail::class)) {
 				/**
@@ -667,7 +697,7 @@ class Local extends Common {
 			$rootStorage = new Local(['datadir' => '/']);
 			return $rootStorage->copy($sourceStorage->getSourcePath($sourceInternalPath), $this->getSourcePath($targetInternalPath));
 		} else {
-			return parent::copyFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath);
+			return parent::copyFromStorage($sourceStorage, $sourceInternalPath, $targetInternalPath, $preserveMtime);
 		}
 	}
 
