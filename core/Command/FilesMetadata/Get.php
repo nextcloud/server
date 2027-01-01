@@ -41,7 +41,7 @@ class Get extends Command {
 			->addArgument(
 				'userId',
 				InputArgument::OPTIONAL,
-				'file owner'
+				'file owner, required to refresh metadata'
 			)
 			->addOption(
 				'as-array',
@@ -72,6 +72,11 @@ class Get extends Command {
 	#[\Override]
 	protected function execute(InputInterface $input, OutputInterface $output): int {
 		$fileId = (int)$input->getArgument('fileId');
+		$userId = $input->getArgument('userId');
+
+		if ($input->getOption('refresh') && $userId === null) {
+			throw new \InvalidArgumentException('The user id is required to refresh metadata');
+		}
 
 		if ($input->getOption('reset')) {
 			$this->filesMetadataManager->deleteMetadata($fileId);
@@ -80,17 +85,22 @@ class Get extends Command {
 			}
 		}
 
-		$node = $this->rootFolder->getUserFolder($input->getArgument('userId'))->getFirstNodeById($fileId);
-		if ($input->getOption('refresh')) {
-			if (!$node) {
-				throw new NotFoundException();
-			}
-			$metadata = $this->filesMetadataManager->refreshMetadata(
-				$node,
-				IFilesMetadataManager::PROCESS_LIVE | IFilesMetadataManager::PROCESS_BACKGROUND
-			);
+		if ($userId === null) {
+			$metadata = $this->filesMetadataManager->getMetadata($fileId);
 		} else {
-			$metadata = $this->filesMetadataManager->getMetadataForNode($node);
+			$node = $this->rootFolder->getUserFolder($userId)->getFirstNodeById($fileId);
+			if (!$node) {
+				throw new NotFoundException('File ' . $fileId . ' not found for user ' . $userId);
+			}
+
+			if ($input->getOption('refresh')) {
+				$metadata = $this->filesMetadataManager->refreshMetadata(
+					$node,
+					IFilesMetadataManager::PROCESS_LIVE | IFilesMetadataManager::PROCESS_BACKGROUND
+				);
+			} else {
+				$metadata = $this->filesMetadataManager->getMetadataForNode($node);
+			}
 		}
 
 		if ($input->getOption('as-array')) {
