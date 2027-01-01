@@ -1,0 +1,7 @@
+[
+    "calendarobjects | OC\\Repair::run | SELECT \"calendarid\", \"uri\" FROM \"oc_calendarobjects\" WHERE \"calendardata\" LIKE :dcValue1",
+    "filecache | OC\\OpenMetrics\\Exporters\\Cached::metrics | SELECT \"mimetype\", COUNT(*) AS \"count\" FROM \"oc_filecache\" WHERE \"path\" LIKE :dcValue1 GROUP BY \"mimetype\"",
+    "filecache | OC\\Repair::run | UPDATE \"oc_filecache\" SET \"mimetype\" = :mimetype WHERE (\"mimetype\" <> :mimetype) AND (\"mimetype\" <> :folder) AND (\"name\" ILIKE :name)",
+    "properties | OC\\Repair::run | SELECT \"id\", \"propertyvalue\" FROM \"oc_properties\" WHERE \"valuetype\" = :dcValue1",
+    "share | OC\\Repair::run | SELECT \"id\", \"file_target\" FROM \"oc_share\" WHERE (\"file_target\" LIKE :dcValue1) AND (\"file_target\" <> :dcValue2) LIMIT 200"
+]
