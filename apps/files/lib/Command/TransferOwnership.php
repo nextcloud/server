@@ -26,7 +26,7 @@ use OCP\IUserManager;
 
 #[AsCommand(
 	name: 'files:transfer-ownership',
-	description: 'All files and folders are moved to another user - outgoing shares and incoming user file shares (optionally) are moved as well.',
+	description: 'Move files, folders and shares to another user. If restoring shares fails after the files move, the command exits with an error; rerunning it does not repair the shares.',
 )]
 class TransferOwnership {
 	public function __construct(

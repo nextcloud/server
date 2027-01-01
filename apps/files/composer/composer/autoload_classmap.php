@@ -74,6 +74,7 @@ return array(
     'OCA\\Files\\Event\\LoadAdditionalScriptsEvent' => $baseDir . '/../lib/Event/LoadAdditionalScriptsEvent.php',
     'OCA\\Files\\Event\\LoadSearchPlugins' => $baseDir . '/../lib/Event/LoadSearchPlugins.php',
     'OCA\\Files\\Event\\LoadSidebar' => $baseDir . '/../lib/Event/LoadSidebar.php',
+    'OCA\\Files\\Exception\\PartialOwnershipTransferException' => $baseDir . '/../lib/Exception/PartialOwnershipTransferException.php',
     'OCA\\Files\\Exception\\TransferOwnershipException' => $baseDir . '/../lib/Exception/TransferOwnershipException.php',
     'OCA\\Files\\Helper' => $baseDir . '/../lib/Helper.php',
     'OCA\\Files\\Listener\\BeforeAppConfigSetListener' => $baseDir . '/../lib/Listener/BeforeAppConfigSetListener.php',
