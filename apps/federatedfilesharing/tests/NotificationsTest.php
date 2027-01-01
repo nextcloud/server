@@ -136,6 +136,18 @@ class NotificationsTest extends \Test\TestCase {
 		$this->assertSame($result, $this->invokePrivate($instance, 'tryHttpPostToShareEndpoint', ['https://remote.example', '', $fields, $action]));
 	}
 
+	public function testSendRevokeShareUsesTheOldPath(): void {
+		$this->addressHandler->method('urlContainProtocol')->willReturn(true);
+		$instance = $this->getInstance(['tryOCMEndPoint', 'tryLegacyEndPoint']);
+		$instance->expects($this->once())->method('tryOCMEndPoint')
+			->with('https://remote.example', $this->anything(), 'reshare_undo')->willReturn(false);
+		$instance->expects($this->once())->method('tryLegacyEndPoint')
+			->with('https://remote.example', '/42/revoke', $this->anything())
+			->willReturn(['success' => true, 'result' => json_encode(['ocs' => ['meta' => ['statuscode' => 200]]])]);
+
+		$instance->sendRevokeShare('https://remote.example', '42', 'token');
+	}
+
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataTestSendUpdateToRemote')]
 	public function testSendUpdateToRemote(int $try, array $httpRequestResult, bool $expected): void {
 		$remote = 'http://remote';

@@ -243,7 +243,9 @@ class Notifications {
 			$fields[$key] = $value;
 		}
 
-		$result = $this->tryHttpPostToShareEndpoint(rtrim($remote, '/'), '/' . $remoteId . '/' . $action, $fields, $action);
+		// the old API calls a reshare undo "revoke"
+		$path = $action === 'reshare_undo' ? 'revoke' : $action;
+		$result = $this->tryHttpPostToShareEndpoint(rtrim($remote, '/'), '/' . $remoteId . '/' . $path, $fields, $action);
 		$status = json_decode($result['result'], true);
 
 		if ($result['success']
