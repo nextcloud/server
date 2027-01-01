@@ -8,6 +8,7 @@
 
 namespace OC\AppFramework\Http;
 
+use OC\AppFramework\Http;
 use OCP\AppFramework\Http\IOutput;
 
 /**
@@ -16,6 +17,7 @@ use OCP\AppFramework\Http\IOutput;
 class Output implements IOutput {
 	public function __construct(
 		private string $webRoot,
+		private Http $http,
 	) {
 	}
 
@@ -36,7 +38,7 @@ class Output implements IOutput {
 	public function setReadfile($path) {
 		if (is_resource($path)) {
 			$output = fopen('php://output', 'w');
-			return stream_copy_to_stream($path, $output) > 0;
+			return stream_copy_to_stream($path, $output) !== false;
 		} else {
 			return @readfile($path);
 		}
@@ -55,7 +57,9 @@ class Output implements IOutput {
 	 */
 	#[\Override]
 	public function setHttpResponseCode($code) {
-		http_response_code($code);
+		/** @var Http::STATUS_* $code */
+		// http_response_code() can't override a status line that was already set with header()
+		header($this->http->getStatusHeader($code));
 	}
 
 	/**
