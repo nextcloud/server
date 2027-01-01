@@ -21,6 +21,7 @@ use OCP\IConfig;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Server;
+use OCP\User\Events\UserCreatedEvent;
 use OCP\User\Events\UserDeletedEvent;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -429,6 +430,158 @@ class ManagerTest extends TestCase {
 			->willReturn(false);
 
 		$this->manager->createUserFromBackend('MyUid', 'MyPassword', $backend);
+	}
+
+	#[Group('DB')]
+	public function testCreateUserFromBackendRollsBackWhenListenerThrows(): void {
+		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage('listener failure');
+
+		$manager = $this->createInstanceWithMocks(Manager::class, [
+			'eventDispatcher' => $this->createListenerThrowingDispatcher(),
+		]);
+
+		/** @var \Test\Util\User\Dummy&MockObject $backend */
+		$backend = $this->createMock(\Test\Util\User\Dummy::class);
+		$backend
+			->expects($this->once())
+			->method('createUser')
+			->with('MyUid', 'MyPassword')
+			->willReturn(true);
+		$backend
+			->expects($this->once())
+			->method('deleteUser')
+			->with('MyUid')
+			->willReturn(true);
+		$manager->registerBackend($backend);
+
+		$manager->createUserFromBackend('MyUid', 'MyPassword', $backend);
+	}
+
+	public function testCreateUserFromBackendDoesNotRollBackOnSuccess(): void {
+		/** @var \Test\Util\User\Dummy&MockObject $backend */
+		$backend = $this->createMock(\Test\Util\User\Dummy::class);
+		$backend
+			->expects($this->once())
+			->method('createUser')
+			->with('MyUid', 'MyPassword')
+			->willReturn(true);
+		$backend
+			->expects($this->never())
+			->method('deleteUser');
+
+		$user = $this->manager->createUserFromBackend('MyUid', 'MyPassword', $backend);
+
+		$this->assertInstanceOf(IUser::class, $user);
+		$this->assertSame('MyUid', $user->getUID());
+	}
+
+	#[Group('DB')]
+	public function testCreateUserFromBackendRollbackClearsCachedUser(): void {
+		$manager = $this->createInstanceWithMocks(Manager::class, [
+			'eventDispatcher' => $this->createListenerThrowingDispatcher(),
+		]);
+
+		/** @var \Test\Util\User\Dummy&MockObject $backend */
+		$backend = $this->createMock(\Test\Util\User\Dummy::class);
+		$backend
+			->expects($this->once())
+			->method('createUser')
+			->with('MyUid', 'MyPassword')
+			->willReturn(true);
+		$backend
+			->expects($this->once())
+			->method('deleteUser')
+			->with('MyUid')
+			->willReturn(true);
+		$manager->registerBackend($backend);
+
+		try {
+			$manager->createUserFromBackend('MyUid', 'MyPassword', $backend);
+			$this->fail('Expected the listener exception to propagate');
+		} catch (\RuntimeException $e) {
+			$this->assertSame('listener failure', $e->getMessage());
+		}
+
+		// The rolled-back account must not be served from the user cache.
+		$this->assertNull($manager->get('MyUid'));
+	}
+
+	#[Group('DB')]
+	public function testCreateUserFromBackendPropagatesWhenRollbackReturnsFalse(): void {
+		$this->expectException(\RuntimeException::class);
+		$this->expectExceptionMessage('listener failure');
+
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger
+			->expects($this->once())
+			->method('error')
+			->with('Failed to roll back user creation', ['uid' => 'MyUid']);
+		$manager = $this->createInstanceWithMocks(Manager::class, [
+			'eventDispatcher' => $this->createListenerThrowingDispatcher(),
+			'logger' => $logger,
+		]);
+
+		/** @var \Test\Util\User\Dummy&MockObject $backend */
+		$backend = $this->createMock(\Test\Util\User\Dummy::class);
+		$backend
+			->expects($this->once())
+			->method('createUser')
+			->with('MyUid', 'MyPassword')
+			->willReturn(true);
+		$backend
+			->expects($this->once())
+			->method('deleteUser')
+			->with('MyUid')
+			->willReturn(false);
+		$manager->registerBackend($backend);
+
+		$manager->createUserFromBackend('MyUid', 'MyPassword', $backend);
+	}
+
+	#[Group('DB')]
+	public function testCreateUserFromBackendPropagatesWhenRollbackThrows(): void {
+		$this->expectException(\RuntimeException::class);
+		// The original listener exception propagates, not the cleanup failure.
+		$this->expectExceptionMessage('listener failure');
+
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger
+			->expects($this->once())
+			->method('error')
+			->with('Failed to roll back user creation', $this->callback(static fn (array $context): bool => $context['uid'] === 'MyUid' && $context['exception']->getMessage() === 'cleanup broken'));
+		$manager = $this->createInstanceWithMocks(Manager::class, [
+			'eventDispatcher' => $this->createListenerThrowingDispatcher(),
+			'logger' => $logger,
+		]);
+
+		/** @var \Test\Util\User\Dummy&MockObject $backend */
+		$backend = $this->createMock(\Test\Util\User\Dummy::class);
+		$backend
+			->expects($this->once())
+			->method('createUser')
+			->with('MyUid', 'MyPassword')
+			->willReturn(true);
+		$backend
+			->expects($this->once())
+			->method('deleteUser')
+			->with('MyUid')
+			->willThrowException(new \RuntimeException('cleanup broken'));
+		$manager->registerBackend($backend);
+
+		$manager->createUserFromBackend('MyUid', 'MyPassword', $backend);
+	}
+
+	private function createListenerThrowingDispatcher(): IEventDispatcher&MockObject {
+		$eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$eventDispatcher
+			->method('dispatchTyped')
+			->willReturnCallback(static function (object $event): void {
+				if ($event instanceof UserCreatedEvent) {
+					throw new \RuntimeException('listener failure');
+				}
+			});
+		return $eventDispatcher;
 	}
 
 	public function testCreateUserTwoBackendExists(): void {
