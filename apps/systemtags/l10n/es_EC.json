@@ -41,7 +41,9 @@
     "All tagged %s …" : "Todas las etiquetas de %s...",
     "tagged %s" : "etiquetadas %s",
     "Collaborative tags" : "Etiquetas colaborativas",
+    "Collaborative tagging functionality which shares tags among people." : "Funcionalidad de etiquetado colaborativo que comparte etiquetas entre personas.",
     "Search tags" : "Buscar etiquetas",
+    "No tags available" : "No hay etiquetas disponibles",
     "Public" : "Público",
     "Restricted" : "Restringido",
     "Invisible" : "Invisible",
@@ -61,6 +63,12 @@
     "Update" : "Actualizar",
     "Delete" : "Borrar",
     "Reset" : "Restaurar",
+    "Loading …" : "Cargando …",
+    "_{tag1} will be set and {tag2} will be removed from {count} file._::_{tag1} will be set and {tag2} will be removed from {count} files._" : ["{tag1} será establecida y {tag2} será eliminada de {count} archivo.","{tag1} será establecida y {tag2} será eliminada de {count} archivos.","{tag1} será establecida y {tag2} será eliminada de {count} archivos."],
+    "_{tag} will be set to 1 file._::_{tag} will be set to {count} files._" : ["{tag} se establecerá en 1 archivo.","{tag} se establecerá en {count} archivos.","{tag} se establecerá en {count} archivos."],
+    "_{tag} will be removed from {count} file._::_{tag} will be removed from {count} files._" : ["{tag} será eliminada de {count} archivo.","{tag} será eliminada de {count} archivos.","{tag} será eliminada de {count} archivos."],
+    "_{tags} and {lastTag} will be set to 1 file._::_{tags} and {lastTag} will be set to {count} files._" : ["{tags} y {lastTag} serán establecidas en 1 archivo.","{tags} y {lastTag} serán establecidas en {count} archivos.","{tags} y {lastTag} serán establecidas en {count} archivos."],
+    "_{tags} and {lastTag} will be removed from 1 file._::_{tags} and {lastTag} will be removed from {count} files._" : ["{tags} y {lastTag} serán eliminadas de 1 archivo.","{tags} y {lastTag} serán eliminadas de {count} archivos.","{tags} y {lastTag} serán eliminadas de {count} archivos."],
     "{displayName} (hidden)" : "{displayName} (oculto)",
     "{displayName} (restricted)" : "{displayName} (restringido)",
     "Only admins can create new tags" : "Solo los administradores pueden crear etiquetas nuevas",
@@ -89,6 +97,7 @@
     "Restrict tag creation and editing to administrators" : "Restringir la creación y edición de etiquetas a los administradores",
     "Collaborative tags are available for all users. Restricted tags are visible to users but cannot be assigned by them. Invisible tags are for internal use, since users cannot see or assign them." : "Las etiquetas colaborativas están disponibles para todos los usuarios. Las etiquetas restringidas son visibles para los usuarios, pero no pueden asignarlas. Las etiquetas invisibles son para uso interno, ya que los usuarios no pueden verlas ni asignarlas.",
     "Add tags" : "Añadir etiquetas",
+    "Assigned collaborative tags" : "Etiquetas colaborativas asignadas",
     "Open in Files" : "Abrir en Archivos",
     "List of tags and their associated files and folders." : "Lista de etiquetas y sus carpetas y archivos asociados.",
     "No tags found" : "No se encontraron etiquetas",
@@ -99,6 +108,8 @@
     "A tag with the same name already exists" : "Ya existe una etiqueta con el mismo nombre",
     "Failed to load tags for file" : "Fallo al cargar las etiquetas del archivo",
     "Failed to set tag for file" : "Fallo al asignar la etiqueta al archivo",
-    "Failed to delete tag for file" : "Fallo al borrar la etiqueta del archivo"
+    "Failed to delete tag for file" : "Fallo al borrar la etiqueta del archivo",
+    "_{tag1} will be set and {tag2} will be removed from 1 file._::_{tag1} will be set and {tag2} will be removed from {count} files._" : ["{tag1} será establecida y {tag2} será eliminada de 1 archivo.","{tag1} será establecida y {tag2} será eliminada de {count} archivos.","{tag1} será establecida y {tag2} será eliminada de {count} archivos."],
+    "_{tag} will be removed from 1 file._::_{tag} will be removed from {count} files._" : ["{tag} será eliminada de 1 archivo.","{tag} será eliminada de {count} archivos.","{tag} será eliminada de {count} archivos."]
 },"pluralForm" :"nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;"
 }

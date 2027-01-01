@@ -290,7 +290,7 @@
     "Push service" : "Push-tjänst",
     "Valid enterprise license" : "Giltig företagslicens",
     "Free push service" : "Kostnadsfri push-tjänst",
-    "This is the unsupported community build of Nextcloud. Given the size of this instance, performance, reliability and scalability cannot be guaranteed. Push notifications are limited to avoid overloading our free service. Learn more about the benefits of Nextcloud Enterprise at {link}." : "Det här är communityversionen av Nextcloud, som saknar support. Med tanke på instansens storlek kan prestanda, tillförlitlighet och skalbarhet inte garanteras. Pushaviseringar begränsas för att inte överbelasta vår kostnadsfria tjänst. Läs mer",
+    "This is the unsupported community build of Nextcloud. Given the size of this instance, performance, reliability and scalability cannot be guaranteed. Push notifications are limited to avoid overloading our free service. Learn more about the benefits of Nextcloud Enterprise at {link}." : "Det här är Nextclouds communityversion, som saknar support. Med tanke på instansens storlek kan prestanda, tillförlitlighet och skalbarhet inte garanteras. Pushaviseringar begränsas för att inte överbelasta vår kostnadsfria tjänst. Läs mer om fördelarna med Nextcloud Enterprise på {link}.",
     "Random generator" : "Slumpgenerator",
     "No suitable source for randomness found by PHP which is highly discouraged for security reasons." : "PHP hittade ingen lämplig källa till slumptal, vilket är starkt avrått av säkerhetsskäl.",
     "Secure" : "Säker",
