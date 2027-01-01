@@ -165,10 +165,20 @@ Feature: auth
 		When requesting "/ocs/v2.php/apps/files_sharing/api/v1/shares" with "GET" using scoped basic token auth
 		Then the HTTP status code should be "200"
 
-	Scenario: a files token is refused on capabilities
-		Given a new client token limited to "files:files:read files:files:write" is added
+	Scenario: a calendar token reaches capabilities
+		Given a new client token limited to "dav:calendar:read" is added
 		When requesting "/ocs/v2.php/cloud/capabilities" with "GET" using scoped basic token auth
-		Then the HTTP status code should be "403"
+		Then the HTTP status code should be "200"
+
+	Scenario: a files token reads its own account
+		Given a new client token limited to "files:files:read" is added
+		When requesting "/ocs/v2.php/cloud/users/user0" with "GET" using scoped basic token auth
+		Then the HTTP status code should be "200"
+
+	Scenario: a files token reads no other accounts
+		Given a new client token limited to "files:files:read" is added
+		When requesting "/ocs/v2.php/cloud/users/admin" with "GET" using scoped basic token auth
+		Then the HTTP status code should be "404"
 
 	Scenario: a files token without files_sharing:shares:write cannot create shares
 		Given a new client token limited to "files:files:read files:files:write" is added

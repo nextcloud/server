@@ -11,12 +11,14 @@ declare(strict_types=1);
 namespace OCA\Provisioning_API\Controller;
 
 use InvalidArgumentException;
+use NCU\AppFramework\Http\Attribute\TokenScope;
 use OC\AppFramework\Http\PaginationTrait;
 use OC\Authentication\Token\RemoteWipe;
 use OC\Group\DisplayNameCache as GroupDisplayNameCache;
 use OC\Group\Group;
 use OC\KnownUser\KnownUserService;
 use OC\User\Backend;
+use OCA\Files\TokenScopes;
 use OCA\Provisioning_API\ResponseDefinitions;
 use OCA\Settings\Mailer\NewUserMailHelper;
 use OCA\Settings\Settings\Admin\Users;
@@ -750,6 +752,8 @@ class UsersController extends AUserDataOCSController {
 	 */
 	#[NoAdminRequired]
 	#[NoSubAdminRequired]
+	// Without admin or sub-admin rights, a limited app password only gets its own account
+	#[TokenScope(scope: TokenScopes::FILES_READ)]
 	public function getUser(string $userId): DataResponse {
 		$includeScopes = false;
 		$currentUser = $this->userSession->getUser();
@@ -775,6 +779,7 @@ class UsersController extends AUserDataOCSController {
 	 */
 	#[NoAdminRequired]
 	#[NoSubAdminRequired]
+	#[TokenScope(scope: TokenScopes::FILES_READ)]
 	public function getCurrentUser(): DataResponse {
 		$user = $this->userSession->getUser();
 		if ($user) {
