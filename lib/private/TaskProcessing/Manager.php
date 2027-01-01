@@ -1007,6 +1007,9 @@ class Manager implements IManager {
 						'optionalOutputShapeEnumValues' => $provider->getOptionalOutputShapeEnumValues(),
 						'isInternal' => $taskType instanceof IInternalTaskType,
 					];
+				} catch (\OCP\TaskProcessing\Exception\Exception $e) {
+					// The provider cannot run right now, for example because a task type it depends on has no provider
+					$this->logger->debug('TaskProcessing provider ' . $provider::class . ' is not available, not listing task type ' . $taskType->getId(), ['exception' => $e]);
 				} catch (\Throwable $e) {
 					$this->logger->error('Failed to set up TaskProcessing provider ' . $provider::class, ['exception' => $e]);
 				}
