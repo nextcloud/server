@@ -15,6 +15,7 @@ use OCA\FederatedFileSharing\AddressHandler;
 use OCA\FederatedFileSharing\FederatedShareProvider;
 use OCA\FederatedFileSharing\Notifications;
 use OCA\FederatedFileSharing\TokenHandler;
+use OCA\Files_Sharing\External\Storage as ExternalStorage;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Constants;
 use OCP\Contacts\IManager as IContactsManager;
@@ -25,6 +26,7 @@ use OCP\Federation\ICloudIdManager;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
 use OCP\Files\Storage\IStorage;
+use OCP\IAppConfig;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use OCP\IDBConnection;
@@ -32,6 +34,7 @@ use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
 use OCP\Server;
+use OCP\Share\Exceptions\GenericShareException;
 use OCP\Share\IManager;
 use OCP\Share\IShare;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -52,6 +55,8 @@ class FederatedShareProviderTest extends \Test\TestCase {
 	protected LoggerInterface $logger;
 	protected IRootFolder&MockObject $rootFolder;
 	protected IConfig&MockObject $config;
+	private IAppConfig&MockObject $appConfig;
+	private bool $thirdPartySharing = true;
 	protected IUserManager&MockObject $userManager;
 	protected \OCP\GlobalScale\IConfig&MockObject $gsConfig;
 	protected IManager $shareManager;
@@ -74,6 +79,9 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->rootFolder = $this->createMock(IRootFolder::class);
 		$this->config = $this->createMock(IConfig::class);
+		$this->appConfig = $this->createMock(IAppConfig::class);
+		$this->appConfig->method('getValueBool')->with('files_sharing', 'federated_third_party_sharing_enabled', true)
+			->willReturnCallback(fn (): bool => $this->thirdPartySharing);
 		$this->userManager = $this->createMock(IUserManager::class);
 		//$this->addressHandler = new AddressHandler(\OC::$server->getURLGenerator(), $this->l);
 		$this->addressHandler = $this->createMock(AddressHandler::class);
@@ -105,6 +113,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 			$this->cloudFederationProviderManager,
 			$this->logger,
 			Server::get(ITimeFactory::class),
+			$this->appConfig,
 		);
 
 		$this->shareManager = Server::get(IManager::class);
@@ -262,6 +271,47 @@ class FederatedShareProviderTest extends \Test\TestCase {
 
 		$this->assertEquals('shareOwner', $share->getShareOwner());
 		$this->assertEquals('token', $share->getToken());
+	}
+
+	public static function dataCreateWithoutThirdPartySharing(): array {
+		return [
+			'root of a received share' => [ExternalStorage::class, '', false],
+			'item inside a received share' => [ExternalStorage::class, 'myFile', false],
+			'own file' => [IStorage::class, 'myFile', true],
+		];
+	}
+
+	/**
+	 * @param class-string<IStorage> $storageClass
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataCreateWithoutThirdPartySharing')]
+	public function testCreateWithoutThirdPartySharing(string $storageClass, string $internalPath, bool $created): void {
+		$this->thirdPartySharing = false;
+		$storage = $this->createMock($storageClass);
+		$storage->method('instanceOfStorage')->willReturnCallback(static fn (string $class): bool => $class === $storageClass);
+		$node = $this->createMock(File::class);
+		$node->method('getId')->willReturn(42);
+		$node->method('getName')->willReturn('myFile');
+		$node->method('getInternalPath')->willReturn($internalPath);
+		$node->method('getStorage')->willReturn($storage);
+		$share = $this->shareManager->newShare();
+		$share->setSharedWith('user@server.com')
+			->setSharedBy('sharedBy')
+			->setShareOwner('shareOwner')
+			->setPermissions(19)
+			->setShareType(IShare::TYPE_REMOTE)
+			->setNode($node);
+		$this->tokenHandler->method('generateToken')->willReturn('token');
+		$this->addressHandler->method('generateRemoteURL')->willReturn('http://localhost/');
+
+		$this->notifications->expects($this->never())->method('requestReShare');
+		$this->notifications->expects($this->exactly($created ? 1 : 0))->method('sendRemoteShare')->willReturn(true);
+		if (!$created) {
+			// other exceptions reach the user as "Failed to create share."
+			$this->expectExceptionObject(new GenericShareException('Resharing files received from another server is not allowed on this server'));
+		}
+
+		$this->provider->create($share);
 	}
 
 	public function testCreateCouldNotFindServer(): void {
@@ -476,6 +526,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 					$this->cloudFederationProviderManager,
 					$this->logger,
 					Server::get(ITimeFactory::class),
+					$this->appConfig,
 				]
 			)
 			->onlyMethods(['sendPermissionUpdate'])

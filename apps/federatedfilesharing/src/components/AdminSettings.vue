@@ -18,6 +18,7 @@ import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
 import logger from '../services/logger.ts'
 
 const sharingFederatedDocUrl = loadState<string>('federatedfilesharing', 'sharingFederatedDocUrl')
+const thirdPartySharingHelp = t('federatedfilesharing', 'When this is off, people cannot share what they received from another server with other servers, and this server refuses requests to reshare its own shares.')
 
 const internalState = new Proxy({
 	outgoingServer2serverShareEnabled: [
@@ -27,6 +28,10 @@ const internalState = new Proxy({
 	incomingServer2serverShareEnabled: [
 		loadState<boolean>('federatedfilesharing', 'incomingServer2serverShareEnabled'),
 		'incoming_server2server_share_enabled',
+	],
+	thirdPartySharingEnabled: [
+		loadState<boolean>('federatedfilesharing', 'thirdPartySharingEnabled'),
+		'federated_third_party_sharing_enabled',
 	],
 	outgoingServer2serverGroupShareEnabled: [
 		loadState<boolean>('federatedfilesharing', 'outgoingServer2serverGroupShareEnabled'),
@@ -167,6 +172,13 @@ async function updateAppConfig(key: string, value: boolean) {
 			v-model="state.incomingServer2serverShareEnabled"
 			type="switch">
 			{{ t('federatedfilesharing', 'Allow people on this server to receive shares from other servers') }}
+		</NcCheckboxRadioSwitch>
+
+		<NcCheckboxRadioSwitch
+			v-model="state.thirdPartySharingEnabled"
+			:description="thirdPartySharingHelp"
+			type="switch">
+			{{ t('federatedfilesharing', 'Allow federated shares to be reshared with a third server') }}
 		</NcCheckboxRadioSwitch>
 
 		<NcCheckboxRadioSwitch

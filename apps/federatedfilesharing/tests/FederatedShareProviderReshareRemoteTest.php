@@ -27,6 +27,7 @@ use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\Mount\IMountPoint;
 use OCP\GlobalScale\IConfig as GlobalScaleConfig;
+use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IL10N;
@@ -62,6 +63,8 @@ class FederatedShareProviderReshareRemoteTest extends \Test\TestCase {
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->rootFolder = $this->createMock(IRootFolder::class);
 		$this->config = $this->createMock(IConfig::class);
+		$appConfig = $this->createMock(IAppConfig::class);
+		$appConfig->method('getValueBool')->willReturnArgument(2);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->cloudIdManager = $this->createMock(ICloudIdManager::class);
 		$this->gsConfig = $this->createMock(GlobalScaleConfig::class);
@@ -82,6 +85,7 @@ class FederatedShareProviderReshareRemoteTest extends \Test\TestCase {
 			$this->cloudFederationProviderManager,
 			$this->logger,
 			Server::get(ITimeFactory::class),
+			$appConfig,
 		);
 	}
 

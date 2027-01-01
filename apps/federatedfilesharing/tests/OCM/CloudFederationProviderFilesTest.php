@@ -381,6 +381,28 @@ class CloudFederationProviderFilesTest extends TestCase {
 		$this->provider->shareReceived($share);
 	}
 
+	public function testReshareRequestRefusedWithoutThirdPartySharing(): void {
+		$share = $this->createMock(IShare::class);
+		$share->method('getShareType')->willReturn(IShare::TYPE_REMOTE);
+		$share->method('getToken')->willReturn('secret');
+		$share->method('getPermissions')->willReturn(31);
+		$share->method('getShareOwner')->willReturn('alice');
+		$this->addressHandler->method('generateRemoteURL')->willReturn('https://owner.example');
+		$this->config->method('getAppValue')->willReturnArgument(2);
+		$this->addressHandler->method('splitUserRemote')->willReturn(['carol', 'https://third.example']);
+		$this->federatedShareProvider->method('getShareById')->with('42')->willReturn($share);
+		$this->federatedShareProvider->method('isThirdPartySharingEnabled')->willReturn(false);
+		$this->federatedShareProvider->expects($this->never())->method('create');
+
+		$this->expectException(ProviderCouldNotAddShareException::class);
+		$this->expectExceptionMessage('resharing with a third server is disabled on this server');
+		$this->provider->notificationReceived('REQUEST_RESHARE', '42', [
+			'sharedSecret' => 'secret',
+			'shareWith' => 'carol@third.example',
+			'senderId' => '5',
+		]);
+	}
+
 	/**
 	 * Let the share go through to the activity and expect one published event
 	 * with the given link per recipient.
