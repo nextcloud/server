@@ -12,6 +12,7 @@ namespace OCA\DAV\Tests\unit\Upload;
 use OC\Files\ObjectStore\ObjectStoreStorage;
 use OC\Files\ObjectStore\S3;
 use OC\Files\Storage\Wrapper\Encryption;
+use OC\Files\Storage\Wrapper\Jail;
 use OC\Memcache\Redis;
 use OCA\DAV\Connector\Sabre\Directory;
 use OCA\DAV\Connector\Sabre\File;
@@ -22,14 +23,18 @@ use OCA\DAV\Upload\UploadFolder;
 use OCP\Files\Cache\IPropagator;
 use OCP\Files\FileInfo;
 use OCP\Files\Folder;
+use OCP\Files\IRootFolder;
 use OCP\Files\Storage\IChunkedFileWrite;
 use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\IConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use Sabre\DAV\Exception\BadRequest;
+use Sabre\DAV\Exception\InsufficientStorage;
 use Sabre\DAV\Exception\MethodNotAllowed;
 use Sabre\DAV\Exception\NotFound;
+use Sabre\DAV\Exception\PreconditionFailed;
 use Sabre\DAV\Server;
 use Sabre\DAV\Tree;
 use Sabre\HTTP\RequestInterface;
@@ -251,6 +256,214 @@ class ChunkingV2PluginTest extends TestCase {
 		$this->assertFalse($this->createPlugin()->beforePut($this->request, $this->response));
 	}
 
+	public function testAfterMkcolIntoAnotherBucketUploadsNextToTheDestination(): void {
+		$partPath = 'files/dir/f.bin.ocTransferIdupload-id.part';
+		$inner = $this->createDestinationStorage('bucket-b', ['files/dir' => 7, $partPath => 99]);
+		$inner->expects($this->once())->method('touch')->with($partPath)->willReturn(true);
+		$inner->expects($this->once())->method('startChunkedWrite')->with($partPath)->willReturn('upload-token');
+		$this->mockRootFolder('/owner/files/dir/f.bin.ocTransferIdupload-id.part', 99, $inner);
+
+		$uploadStorage = $this->createChunkedWriteStorage();
+		$uploadStorage->expects($this->never())->method('startChunkedWrite');
+		$uploadFolder = $this->createUploadFolder($uploadStorage);
+		$uploadFolder->expects($this->once())
+			->method('addDirectUploadJob')
+			->with('/owner/files/dir/f.bin.ocTransferIdupload-id.part', 99, 'upload-token', true);
+		$this->mockTree($uploadFolder, null, $this->createSharedParent($inner, 7));
+		$this->mockRequest('uploads/admin/upload-id', []);
+
+		$cache = $this->createMock(Redis::class);
+		$cache->expects($this->once())->method('set')->with('upload-id', [
+			ChunkingV2Plugin::UPLOAD_ID => 'upload-token',
+			ChunkingV2Plugin::UPLOAD_TARGET_PATH => 'files/admin/dir/f.bin',
+			ChunkingV2Plugin::UPLOAD_TARGET_ID => 99,
+			ChunkingV2Plugin::UPLOAD_DIRECT_PATH => '/owner/files/dir/f.bin.ocTransferIdupload-id.part',
+			ChunkingV2Plugin::UPLOAD_STORAGE_ID => 'object::user:admin',
+			ChunkingV2Plugin::UPLOAD_CREATED_PART_FILE => true,
+		], $this->anything());
+
+		$this->response->expects($this->once())->method('setStatus')->with(201);
+
+		$this->assertTrue($this->createPluginWithCache($cache)->afterMkcol($this->request, $this->response));
+	}
+
+	public function testAfterMkcolIntoAnotherStorageOfTheSameBucketKeepsTheUploadFolder(): void {
+		$inner = $this->createDestinationStorage('bucket-a', ['files/dir' => 7]);
+		$inner->expects($this->never())->method('touch');
+		$inner->expects($this->never())->method('startChunkedWrite');
+
+		$uploadStorage = $this->createChunkedWriteStorage();
+		$uploadStorage->expects($this->once())
+			->method('startChunkedWrite')
+			->with('uploads/upload-id/.target')
+			->willReturn('upload-token');
+		$tempTargetFile = $this->createMock(File::class);
+		$tempTargetFile->method('getId')->willReturn(43);
+		$tempTargetFile->method('getInternalPath')->willReturn('uploads/upload-id/.target');
+		$tempTarget = $this->createMock(UploadFile::class);
+		$tempTarget->method('getFile')->willReturn($tempTargetFile);
+		$uploadFolder = $this->createUploadFolder($uploadStorage);
+		$uploadFolder->method('getChild')->with('.target')->willReturn($tempTarget);
+		$this->mockTree($uploadFolder, null, $this->createSharedParent($inner, 7));
+		$this->mockRequest('uploads/admin/upload-id', []);
+
+		$this->assertTrue($this->createPluginWithCache($this->createMock(Redis::class))->afterMkcol($this->request, $this->response));
+	}
+
+	public function testBeforePutIntoAnotherBucketChecksQuotaAgainstTheUploadedParts(): void {
+		$this->expectException(InsufficientStorage::class);
+
+		$partPath = 'files/dir/f.bin.ocTransferIdupload-id.part';
+		$inner = $this->createDestinationStorage('bucket-b', [$partPath => 99], [['Size' => 6]]);
+		$inner->expects($this->never())->method('putChunkedWritePart');
+		$this->mockRootFolder('/owner/files/dir/' . basename($partPath), 99, $inner);
+
+		$this->mockTree($this->createUploadFolder($this->createChunkedWriteStorage()), null, $this->createDestinationParent(10));
+		$this->mockRequest('uploads/admin/upload-id/2', ['Content-Length' => '5']);
+
+		$this->createDirectPlugin('/owner/files/dir/' . basename($partPath), 99)->beforePut($this->request, $this->response);
+	}
+
+	public function testBeforePutIntoAnotherBucketWritesThePartThere(): void {
+		$partPath = 'files/dir/f.bin.ocTransferIdupload-id.part';
+		$inner = $this->createDestinationStorage('bucket-b', [$partPath => 99], [['Size' => 6]]);
+		$inner->expects($this->once())
+			->method('putChunkedWritePart')
+			->with($partPath, 'upload-token', '2', $this->anything(), 5);
+		$this->mockRootFolder('/owner/files/dir/' . basename($partPath), 99, $inner);
+
+		$uploadFolder = $this->createUploadFolder($this->createChunkedWriteStorage());
+		$uploadFolder->expects($this->once())->method('markActive');
+		$this->mockTree($uploadFolder, null, $this->createDestinationParent(11));
+		$this->mockRequest('uploads/admin/upload-id/2', ['Content-Length' => '5']);
+		$this->response->expects($this->once())->method('setStatus')->with(201);
+
+		$this->assertFalse($this->createDirectPlugin('/owner/files/dir/' . basename($partPath), 99)->beforePut($this->request, $this->response));
+	}
+
+	public function testUploadSessionOfAnotherUserIsIgnored(): void {
+		$this->expectException(PreconditionFailed::class);
+
+		$uploadStorage = $this->createChunkedWriteStorage();
+		$uploadStorage->expects($this->never())->method('putChunkedWritePart');
+		$this->mockTree($this->createUploadFolder($uploadStorage), null, $this->createDestinationParent());
+		$this->mockRequest('uploads/admin/upload-id/1', ['Content-Length' => '5']);
+
+		$this->createDirectPlugin('/other/files/f.bin', 42, 'object::user:other')->beforePut($this->request, $this->response);
+	}
+
+	public function testBeforeMoveIntoAnotherBucketRejectsAnotherDestination(): void {
+		$this->expectException(BadRequest::class);
+
+		$this->mockTree($this->createUploadFolder($this->createChunkedWriteStorage()), null, $this->createDestinationParent());
+		$this->mockRequest('uploads/admin/upload-id/.file', []);
+
+		$this->createDirectPlugin('/owner/files/dir/f.bin', 42)->beforeMove('uploads/admin/upload-id/.file', 'files/admin/dir/other.bin');
+	}
+
+	public function testBeforeMoveIntoAnotherBucketRejectsAReplacedDestination(): void {
+		$this->expectException(PreconditionFailed::class);
+
+		$replaced = $this->createMock(File::class);
+		$replaced->method('getId')->willReturn(50);
+		$parent = $this->createDestinationParent();
+		$parent->method('childExists')->with('f.bin')->willReturn(true);
+		$parent->method('getChild')->with('f.bin')->willReturn($replaced);
+		$this->mockTree($this->createUploadFolder($this->createChunkedWriteStorage()), null, $parent);
+		$this->mockRequest('uploads/admin/upload-id/.file', []);
+
+		$this->createDirectPlugin('/owner/files/dir/f.bin', 42)->beforeMove('uploads/admin/upload-id/.file', 'files/admin/dir/f.bin');
+	}
+
+	public function testBeforeDeleteKeepsAnExistingFileNamedPart(): void {
+		$inner = $this->createDestinationStorage('bucket-b', ['files/dir/f.part' => 42]);
+		$inner->expects($this->once())->method('cancelChunkedWrite')->with('files/dir/f.part', 'upload-token');
+		$inner->expects($this->never())->method('unlink');
+		$this->mockRootFolder('/owner/files/dir/f.part', 42, $inner);
+
+		$uploadFolder = $this->createUploadFolder($this->createChunkedWriteStorage());
+		$this->tree->method('getNodeForPath')->with('uploads/admin/upload-id')->willReturn($uploadFolder);
+		$this->request->method('getPath')->willReturn('uploads/admin/upload-id');
+
+		$this->assertTrue($this->createDirectPlugin('/owner/files/dir/f.part', 42)->beforeDelete($this->request, $this->response));
+	}
+
+	private function createDirectPlugin(string $directPath, int $targetId, string $storageId = 'object::user:admin'): ChunkingV2Plugin {
+		$cache = $this->createMock(Redis::class);
+		$cache->method('get')->with('upload-id')->willReturn([
+			ChunkingV2Plugin::UPLOAD_ID => 'upload-token',
+			ChunkingV2Plugin::UPLOAD_TARGET_PATH => 'files/admin/dir/f.bin',
+			ChunkingV2Plugin::UPLOAD_TARGET_ID => $targetId,
+			ChunkingV2Plugin::UPLOAD_DIRECT_PATH => $directPath,
+			ChunkingV2Plugin::UPLOAD_STORAGE_ID => $storageId,
+		]);
+		return $this->createPluginWithCache($cache);
+	}
+
+	private function createPluginWithCache(Redis $cache): ChunkingV2Plugin {
+		$config = $this->createMock(IConfig::class);
+		$config->method('getSystemValue')
+			->willReturnCallback(static fn (string $key, mixed $default = '') => $key === 'memcache.distributed' ? Redis::class : $default);
+		$this->overwriteService(IConfig::class, $config);
+
+		$cacheFactory = $this->createMock(ICacheFactory::class);
+		$cacheFactory->method('createDistributed')->willReturn($cache);
+		$plugin = new ChunkingV2Plugin($cacheFactory);
+		$plugin->initialize($this->server);
+		return $plugin;
+	}
+
+	/**
+	 * The object store storage of a share owner or team folder, in bucket $bucket.
+	 *
+	 * @param array<string, int> $paths internal path => file id
+	 */
+	private function createDestinationStorage(string $bucket, array $paths, array $parts = []): ObjectStoreStorage&MockObject {
+		$objectStore = $this->createMock(S3::class);
+		$objectStore->method('getStorageId')->willReturn($bucket);
+		$objectStore->method('getMultipartUploads')->willReturn($parts);
+
+		$cache = $this->createMock(\OCP\Files\Cache\ICache::class);
+		$cache->method('getPathById')->willReturnCallback(static fn (int $id): ?string => array_flip($paths)[$id] ?? null);
+		$cache->method('getId')->willReturnCallback(static fn (string $path): int => $paths[$path] ?? -1);
+		$cache->expects($this->never())->method('update');
+
+		$storage = $this->createMock(ObjectStoreStorage::class);
+		$storage->method('getId')->willReturn('object::user:owner');
+		$storage->method('instanceOfStorage')->willReturnCallback(static fn (string $class): bool => $class === ObjectStoreStorage::class);
+		$storage->method('getObjectStore')->willReturn($objectStore);
+		$storage->method('getCache')->willReturn($cache);
+		return $storage;
+	}
+
+	/** A shared folder: its jail resolves to $inner */
+	private function createSharedParent(ObjectStoreStorage $inner, int $id): Directory&MockObject {
+		$shareStorage = $this->createMock(Jail::class);
+		$shareStorage->method('getId')->willReturn('shared::dir');
+		$shareStorage->method('instanceOfStorage')->willReturnCallback(static fn (string $class): bool => $class === ObjectStoreStorage::class);
+		$shareStorage->method('getInstanceOfStorage')->willReturn($inner);
+
+		$folder = $this->createMock(Folder::class);
+		$folder->method('getStorage')->willReturn($shareStorage);
+		$folder->method('getId')->willReturn($id);
+		$folder->method('getPath')->willReturn('/owner/files/dir');
+		$folder->method('isCreatable')->willReturn(true);
+
+		$parent = $this->createMock(Directory::class);
+		$parent->method('getNode')->willReturn($folder);
+		$parent->method('childExists')->with('f.bin')->willReturn(false);
+		return $parent;
+	}
+
+	private function mockRootFolder(string $path, int $id, ObjectStoreStorage $storage): void {
+		$node = $this->createMock(\OCP\Files\File::class);
+		$node->method('getId')->willReturn($id);
+		$node->method('getStorage')->willReturn($storage);
+		$rootFolder = $this->createMock(IRootFolder::class);
+		$rootFolder->method('get')->with($path)->willReturn($node);
+		$this->overwriteService(IRootFolder::class, $rootFolder);
+	}
+
 	private function createPlugin(): ChunkingV2Plugin {
 		$config = $this->createMock(IConfig::class);
 		$config->method('getSystemValue')
@@ -276,7 +489,9 @@ class ChunkingV2PluginTest extends TestCase {
 		$storage->method('getId')->willReturn('object::user:admin');
 		$storage->method('instanceOfStorage')
 			->willReturnCallback(static fn (string $class): bool => in_array($class, [IChunkedFileWrite::class, ObjectStoreStorage::class], true));
-		$storage->method('getObjectStore')->willReturn($this->createMock(S3::class));
+		$objectStore = $this->createMock(S3::class);
+		$objectStore->method('getStorageId')->willReturn('bucket-a');
+		$storage->method('getObjectStore')->willReturn($objectStore);
 		return $storage;
 	}
 
@@ -298,9 +513,9 @@ class ChunkingV2PluginTest extends TestCase {
 		return $target;
 	}
 
-	private function createDestinationParent(): Directory&MockObject {
+	private function createDestinationParent(int|float $free = FileInfo::SPACE_UNLIMITED): Directory&MockObject {
 		$folder = $this->createMock(Folder::class);
-		$folder->method('getFreeSpace')->willReturn(FileInfo::SPACE_UNLIMITED);
+		$folder->method('getFreeSpace')->willReturn($free);
 
 		$parent = $this->createMock(Directory::class);
 		$parent->method('getNode')->willReturn($folder);
