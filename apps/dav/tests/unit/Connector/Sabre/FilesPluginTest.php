@@ -17,6 +17,7 @@ use OCA\DAV\Connector\Sabre\Exception\InvalidPath;
 use OCA\DAV\Connector\Sabre\File;
 use OCA\DAV\Connector\Sabre\FilesPlugin;
 use OCA\DAV\Connector\Sabre\Node;
+use OCA\Files\Listener\CreatorMetadataListener;
 use OCP\Accounts\IAccountManager;
 use OCP\Constants;
 use OCP\Files\FileInfo;
@@ -26,7 +27,9 @@ use OCP\Files\StorageNotAvailableException;
 use OCP\IConfig;
 use OCP\IPreview;
 use OCP\IRequest;
+use OCP\IUserManager;
 use OCP\IUserSession;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Sabre\DAV\INode;
@@ -51,6 +54,7 @@ class FilesPluginTest extends TestCase {
 	private IUserSession&MockObject $userSession;
 	private IFilenameValidator&MockObject $filenameValidator;
 	private IAccountManager&MockObject $accountManager;
+	private IUserManager&MockObject $userManager;
 	private FilesPlugin $plugin;
 
 	protected function setUp(): void {
@@ -66,6 +70,7 @@ class FilesPluginTest extends TestCase {
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->filenameValidator = $this->createMock(IFilenameValidator::class);
 		$this->accountManager = $this->createMock(IAccountManager::class);
+		$this->userManager = $this->createMock(IUserManager::class);
 
 		$this->plugin = new FilesPlugin(
 			$this->tree,
@@ -75,6 +80,7 @@ class FilesPluginTest extends TestCase {
 			$this->userSession,
 			$this->filenameValidator,
 			$this->accountManager,
+			$this->userManager,
 		);
 
 		$response = $this->createMock(Response::class);
@@ -294,6 +300,44 @@ class FilesPluginTest extends TestCase {
 		$this->assertSame('["share","read","write"]', $propFind->get(FilesPlugin::OCM_SHARE_PERMISSIONS_PROPERTYNAME));
 	}
 
+	public static function dataCreatorProperties(): array {
+		return [
+			'logged in' => [[CreatorMetadataListener::METADATA_CREATOR_KEY => 'alice'], true, true, IAccountManager::SCOPE_PRIVATE, 'alice', 'Alice'],
+			'anonymous, published name' => [[CreatorMetadataListener::METADATA_CREATOR_KEY => 'alice'], true, false, IAccountManager::SCOPE_PUBLISHED, 'alice', 'Alice'],
+			'anonymous, private name' => [[CreatorMetadataListener::METADATA_CREATOR_KEY => 'alice'], true, false, IAccountManager::SCOPE_PRIVATE, 'alice', null],
+			'deleted creator' => [[CreatorMetadataListener::METADATA_CREATOR_KEY => 'alice'], false, true, IAccountManager::SCOPE_PRIVATE, 'alice', null],
+			'no creator' => [[], true, true, IAccountManager::SCOPE_PRIVATE, null, null],
+		];
+	}
+
+	#[DataProvider('dataCreatorProperties')]
+	public function testGetCreatorProperties(array $metadata, bool $creatorExists, bool $loggedIn, string $scope, ?string $expectedId, ?string $expectedDisplayName): void {
+		$node = $this->createTestNode(File::class);
+		$node->getFileInfo()->method('getMetadata')->willReturn($metadata);
+
+		$creator = $this->createMock(User::class);
+		$creator->method('getDisplayName')->willReturn('Alice');
+		$this->userManager->method('get')
+			->with('alice')
+			->willReturn($creatorExists ? $creator : null);
+		$this->userSession->method('getUser')
+			->willReturn($loggedIn ? $this->createMock(User::class) : null);
+
+		$displayNameProperty = $this->createMock(AccountProperty::class);
+		$displayNameProperty->method('getScope')->willReturn($scope);
+		$account = $this->createMock(Account::class);
+		$account->method('getProperty')
+			->with(IAccountManager::PROPERTY_DISPLAYNAME)
+			->willReturn($displayNameProperty);
+		$this->accountManager->method('getAccount')->willReturn($account);
+
+		$propFind = new PropFind('/dummyPath', [FilesPlugin::CREATOR_ID_PROPERTYNAME, FilesPlugin::CREATOR_DISPLAY_NAME_PROPERTYNAME], 0);
+		$this->plugin->handleGetProperties($propFind, $node);
+
+		$this->assertSame($expectedId, $propFind->get(FilesPlugin::CREATOR_ID_PROPERTYNAME));
+		$this->assertSame($expectedDisplayName, $propFind->get(FilesPlugin::CREATOR_DISPLAY_NAME_PROPERTYNAME));
+	}
+
 	#[Group('DB')]
 	public function testGetPropertiesStorageNotAvailable(): void {
 		/** @var File&MockObject $node */
@@ -330,6 +374,7 @@ class FilesPluginTest extends TestCase {
 			$this->userSession,
 			$this->filenameValidator,
 			$this->accountManager,
+			$this->userManager,
 			true,
 		);
 		$this->plugin->initialize($this->server);

@@ -98,6 +98,7 @@ use OCP\IRequest;
 use OCP\ISession;
 use OCP\ITagManager;
 use OCP\IURLGenerator;
+use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\L10N\IFactory;
 use OCP\Mail\IEmailValidator;
@@ -319,6 +320,7 @@ class Server {
 						\OCP\Server::get(IUserSession::class),
 						\OCP\Server::get(IFilenameValidator::class),
 						\OCP\Server::get(IAccountManager::class),
+						\OCP\Server::get(IUserManager::class),
 						false,
 						$config->getSystemValueBool('debug', false) === false,
 					)

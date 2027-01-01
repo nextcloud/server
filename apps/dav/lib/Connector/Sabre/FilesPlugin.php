@@ -11,6 +11,7 @@ namespace OCA\DAV\Connector\Sabre;
 use OC\AppFramework\Http\Request;
 use OC\FilesMetadata\Model\FilesMetadata;
 use OCA\DAV\Connector\Sabre\Exception\InvalidPath;
+use OCA\Files\Listener\CreatorMetadataListener;
 use OCA\Files_Sharing\External\Mount as SharingExternalMount;
 use OCA\Files_Sharing\SharedStorage;
 use OCP\Accounts\IAccountManager;
@@ -28,6 +29,8 @@ use OCP\FilesMetadata\Model\IMetadataValueWrapper;
 use OCP\IConfig;
 use OCP\IPreview;
 use OCP\IRequest;
+use OCP\IUser;
+use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\L10N\IFactory;
 use OCP\OCM\Permissions;
@@ -63,6 +66,8 @@ class FilesPlugin extends ServerPlugin {
 	public const DISPLAYNAME_PROPERTYNAME = '{DAV:}displayname';
 	public const OWNER_ID_PROPERTYNAME = '{http://owncloud.org/ns}owner-id';
 	public const OWNER_DISPLAY_NAME_PROPERTYNAME = '{http://owncloud.org/ns}owner-display-name';
+	public const CREATOR_ID_PROPERTYNAME = '{http://nextcloud.org/ns}creator-id';
+	public const CREATOR_DISPLAY_NAME_PROPERTYNAME = '{http://nextcloud.org/ns}creator-display-name';
 	public const CHECKSUMS_PROPERTYNAME = '{http://owncloud.org/ns}checksums';
 	public const DATA_FINGERPRINT_PROPERTYNAME = '{http://owncloud.org/ns}data-fingerprint';
 	public const HAS_PREVIEW_PROPERTYNAME = '{http://nextcloud.org/ns}has-preview';
@@ -102,6 +107,7 @@ class FilesPlugin extends ServerPlugin {
 		private IUserSession $userSession,
 		private IFilenameValidator $validator,
 		private IAccountManager $accountManager,
+		private IUserManager $userManager,
 		private bool $isPublic = false,
 		private bool $downloadAttachment = true,
 	) {
@@ -132,6 +138,8 @@ class FilesPlugin extends ServerPlugin {
 		$server->protectedProperties[] = self::DOWNLOADURL_EXPIRATION_PROPERTYNAME;
 		$server->protectedProperties[] = self::OWNER_ID_PROPERTYNAME;
 		$server->protectedProperties[] = self::OWNER_DISPLAY_NAME_PROPERTYNAME;
+		$server->protectedProperties[] = self::CREATOR_ID_PROPERTYNAME;
+		$server->protectedProperties[] = self::CREATOR_DISPLAY_NAME_PROPERTYNAME;
 		$server->protectedProperties[] = self::CHECKSUMS_PROPERTYNAME;
 		$server->protectedProperties[] = self::DATA_FINGERPRINT_PROPERTYNAME;
 		$server->protectedProperties[] = self::HAS_PREVIEW_PROPERTYNAME;
@@ -373,34 +381,13 @@ class FilesPlugin extends ServerPlugin {
 			});
 			$propFind->handle(self::OWNER_DISPLAY_NAME_PROPERTYNAME, function () use ($node): ?string {
 				$owner = $node->getOwner();
-				if (!$owner) {
-					return null;
-				}
-
-				// Get current user to see if we're in a public share or not
-				$user = $this->userSession->getUser();
-
-				// If the user is logged in, we can return the display name
-				if ($user !== null) {
-					return $owner->getDisplayName();
-				}
-
-				// Check if the user published their display name
-				try {
-					$ownerAccount = $this->accountManager->getAccount($owner);
-				} catch (UserNotFoundException) {
-					// do not lock process if owner is not local
-					return null;
-				}
-
-				$ownerNameProperty = $ownerAccount->getProperty(IAccountManager::PROPERTY_DISPLAYNAME);
-
-				// Since we are not logged in, we need to have at least the published scope
-				if ($ownerNameProperty->getScope() === IAccountManager::SCOPE_PUBLISHED) {
-					return $owner->getDisplayName();
-				}
-
-				return null;
+				return $owner ? $this->getVisibleDisplayName($owner) : null;
+			});
+			$propFind->handle(self::CREATOR_ID_PROPERTYNAME, fn (): ?string => $this->getCreatorId($node));
+			$propFind->handle(self::CREATOR_DISPLAY_NAME_PROPERTYNAME, function () use ($node): ?string {
+				$creatorId = $this->getCreatorId($node);
+				$creator = $creatorId !== null ? $this->userManager->get($creatorId) : null;
+				return $creator ? $this->getVisibleDisplayName($creator) : null;
 			});
 
 			$propFind->handle(self::HAS_PREVIEW_PROPERTYNAME, function () use ($node) {
@@ -710,6 +697,36 @@ class FilesPlugin extends ServerPlugin {
 				}
 			);
 		}
+	}
+
+	private function getCreatorId(Node $node): ?string {
+		/** @var string|null $creatorId */
+		$creatorId = $node->getFileInfo()->getMetadata()[CreatorMetadataListener::METADATA_CREATOR_KEY] ?? null;
+		return $creatorId;
+	}
+
+	/**
+	 * Get the display name of a user, or null if the current visitor may not see it.
+	 * Anonymous visitors only see display names with the published scope.
+	 */
+	private function getVisibleDisplayName(IUser $user): ?string {
+		if ($this->userSession->getUser() !== null) {
+			return $user->getDisplayName();
+		}
+
+		try {
+			$account = $this->accountManager->getAccount($user);
+		} catch (UserNotFoundException) {
+			// do not lock process if user is not local
+			return null;
+		}
+
+		$displayNameProperty = $account->getProperty(IAccountManager::PROPERTY_DISPLAYNAME);
+		if ($displayNameProperty->getScope() !== IAccountManager::SCOPE_PUBLISHED) {
+			return null;
+		}
+
+		return $user->getDisplayName();
 	}
 
 	/**
