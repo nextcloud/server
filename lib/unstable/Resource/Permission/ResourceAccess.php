@@ -51,6 +51,7 @@ final readonly class ResourceAccess {
 	 * The recipients the permissions were granted to are not known. If a restriction applies only to
 	 * the access through one recipient, the resource type is asked for the access entries.
 	 * The result never contains more than these permissions.
+	 * Pass the owner with the resource, as merged permissions do not tell who it is.
 	 *
 	 * @param list<non-empty-string> $permissionIds An empty list means the actor has no access
 	 * @experimental 36.0.0

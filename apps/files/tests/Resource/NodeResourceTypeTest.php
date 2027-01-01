@@ -20,8 +20,11 @@ use OCP\Constants;
 use OCP\Files\File;
 use OCP\Files\IRootFolder;
 use OCP\Files\IUserFolder;
+use OCP\Files\Mount\IMountPoint;
+use OCP\Files\Mount\ISystemMountPoint;
 use OCP\Files\Storage\ISharedStorage;
 use OCP\Files\Storage\IStorage;
+use OCP\IUser;
 use OCP\L10N\IFactory;
 use OCP\Server;
 use OCP\Share\IShare;
@@ -92,6 +95,35 @@ class NodeResourceTypeTest extends TestCase {
 			['files:node/42' => [new AccessEntry(AccessEntry::RECIPIENT_USER, 'alice', $expected)]],
 			$this->resourceType->getAccess($this->alice, [new ResourceReference(NodeResourceType::ID, '42')]),
 		);
+	}
+
+	public static function dataOwners(): array {
+		return [
+			'the user, in their home or personal external storage' => ['alice', IMountPoint::class, true],
+			'someone else, e.g. in a share' => ['bob', IMountPoint::class, false],
+			'nobody' => [null, IMountPoint::class, false],
+			'the user, in a team folder or external storage of the administrator' => ['alice', ISystemMountPoint::class, false],
+		];
+	}
+
+	/**
+	 * @param class-string<IMountPoint> $mountClass
+	 */
+	#[DataProvider('dataOwners')]
+	public function testAccessOfTheOwnerIsMarked(?string $ownerId, string $mountClass, bool $expected): void {
+		$owner = null;
+		if ($ownerId !== null) {
+			$owner = $this->createMock(IUser::class);
+			$owner->method('getUID')->willReturn($ownerId);
+		}
+		$node = $this->createNode(Constants::PERMISSION_ALL);
+		$node->method('getMountPoint')->willReturn($this->createMock($mountClass));
+		$node->method('getOwner')->willReturn($owner);
+		$this->userFolder->method('getFirstNodeById')->willReturn($node);
+
+		$access = $this->resourceType->getAccess($this->alice, [new ResourceReference(NodeResourceType::ID, '42')]);
+
+		$this->assertSame($expected, $access['files:node/42'][0]->isOwner);
 	}
 
 	public function testNodesWithoutAccessAreLeftOut(): void {

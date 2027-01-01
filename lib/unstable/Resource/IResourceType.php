@@ -51,7 +51,7 @@ interface IResourceType {
 	 *
 	 * Every way is returned as stored without resolving memberships or roles,
 	 * e.g. a share with a team is returned as recipient kind `team` and the ID of the team.
-	 * The owner is returned as an entry with all permissions of the resource.
+	 * The owner is returned as an entry with all permissions of the resource and {@see AccessEntry::$isOwner} set.
 	 * If this method throws, the actor is treated as having no access to any of the resources.
 	 *
 	 * Results are remembered, call {@see \NCU\Resource\Permission\IPermissionManager::clearCache}

@@ -40,12 +40,14 @@ final readonly class AccessEntry {
 	 * @param non-empty-string $recipientKind One of the RECIPIENT_* constants or an app specific kind in the format `appid:kind`
 	 * @param non-empty-string $recipientId ID of the recipient, unique within the kind
 	 * @param list<non-empty-string> $permissionIds IDs of the permissions granted to the recipient
+	 * @param bool $isOwner Whether the actor has this access as the owner of the resource
 	 * @experimental 36.0.0
 	 */
 	public function __construct(
 		public string $recipientKind,
 		public string $recipientId,
 		public array $permissionIds,
+		public bool $isOwner = false,
 	) {
 	}
 }

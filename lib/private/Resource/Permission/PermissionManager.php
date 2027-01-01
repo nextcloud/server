@@ -41,7 +41,7 @@ final class PermissionManager implements IPermissionManager {
 	/** @var ?list<IRestrictionProvider> */
 	private ?array $restrictionProviders = null;
 
-	/** @var CappedMemoryCache<EffectivePermissions> results by actor key, resource key and hash of the access entries or of the aggregated permissions */
+	/** @var CappedMemoryCache<EffectivePermissions> results by actor key, resource key, owner key and hash of the access entries or of the aggregated permissions */
 	private CappedMemoryCache $cache;
 
 	public function __construct(
@@ -175,11 +175,12 @@ final class PermissionManager implements IPermissionManager {
 		$cacheKeys = [];
 		foreach ($accesses as $access) {
 			$resourceKey = $access->resource->key();
+			$cachePrefix = $actorKey . "\0" . $resourceKey . "\0" . ($access->resource->owner?->key() ?? '') . "\0";
 			if ($access->aggregatedPermissionIds !== null) {
 				if ($access->aggregatedPermissionIds === []) {
 					continue;
 				}
-				$cacheKeys[$resourceKey] = $actorKey . "\0" . $resourceKey . "\0" . $this->hashAggregated($access->aggregatedPermissionIds);
+				$cacheKeys[$resourceKey] = $cachePrefix . $this->hashAggregated($access->aggregatedPermissionIds);
 			} else {
 				// No entries are left if the resource type failed, this is not cached as it may succeed on the next check.
 				$entries = $access->entries ?? $resolved[$resourceKey] ?? [];
@@ -188,7 +189,7 @@ final class PermissionManager implements IPermissionManager {
 				}
 
 				$access = ResourceAccess::entries($access->resource, $entries);
-				$cacheKeys[$resourceKey] = $actorKey . "\0" . $resourceKey . "\0" . $this->hashEntries($entries);
+				$cacheKeys[$resourceKey] = $cachePrefix . $this->hashEntries($entries);
 			}
 
 			$cached = $this->cache->get($cacheKeys[$resourceKey]);
@@ -455,7 +456,7 @@ final class PermissionManager implements IPermissionManager {
 	 */
 	private function hashEntries(array $entries): string {
 		return hash('xxh128', json_encode(
-			array_map(static fn (AccessEntry $entry): array => [$entry->recipientKind, $entry->recipientId, $entry->permissionIds], $entries),
+			array_map(static fn (AccessEntry $entry): array => [$entry->recipientKind, $entry->recipientId, $entry->permissionIds, $entry->isOwner], $entries),
 			JSON_THROW_ON_ERROR,
 		));
 	}

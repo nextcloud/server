@@ -562,6 +562,43 @@ class PermissionManagerTest extends TestCase {
 		$this->assertCount(6, $provider->calls);
 	}
 
+	public function testResultsOfTheOwnerAreCachedSeparately(): void {
+		$this->registerTables();
+		$this->registerRestrictionProvider(static function (Actor $actor, array $accesses): \Generator {
+			foreach ($accesses as $access) {
+				if (!$access->entries[0]->isOwner) {
+					yield Restriction::forResource($access->resource, [CorePermission::Update->value]);
+				}
+			}
+		});
+		$row = new ResourceReference(self::ROW, '1');
+		$permissionIds = [CorePermission::Read->value, CorePermission::Update->value];
+
+		$this->assertAllowed([CorePermission::Read->value], $row, [new AccessEntry(AccessEntry::RECIPIENT_USER, 'alice', $permissionIds)]);
+		$this->assertAllowed($permissionIds, $row, [new AccessEntry(AccessEntry::RECIPIENT_USER, 'alice', $permissionIds, isOwner: true)]);
+	}
+
+	public function testResultsAreCachedPerOwnerOfTheResource(): void {
+		$this->registerTables();
+		$this->registerRestrictionProvider(static function (Actor $actor, array $accesses): \Generator {
+			foreach ($accesses as $access) {
+				if ($access->resource->owner === null) {
+					yield Restriction::forResource($access->resource, [CorePermission::Update->value]);
+				}
+			}
+		});
+		$row = new ResourceReference(self::ROW, '1');
+		$ownedRow = new ResourceReference(self::ROW, '1', Principal::user('alice'));
+		$permissionIds = [CorePermission::Read->value, CorePermission::Update->value];
+
+		$this->assertAggregatedAllowed([CorePermission::Read->value], $row, $permissionIds);
+		$this->assertAggregatedAllowed($permissionIds, $ownedRow, $permissionIds);
+
+		$entries = [new AccessEntry(AccessEntry::RECIPIENT_USER, 'alice', $permissionIds)];
+		$this->assertAllowed([CorePermission::Read->value], $row, $entries);
+		$this->assertAllowed($permissionIds, $ownedRow, $entries);
+	}
+
 	public function testResourceTypeIsAskedOncePerTypeForAccessesWithoutEntries(): void {
 		$this->registerCorePermissions();
 		$share = static fn (string $key): array => [$key => [new AccessEntry(AccessEntry::RECIPIENT_GROUP, 'staff', [CorePermission::Read->value])]];
