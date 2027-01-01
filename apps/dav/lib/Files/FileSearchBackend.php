@@ -33,7 +33,7 @@ use OCP\FilesMetadata\IMetadataQuery;
 use OCP\FilesMetadata\Model\IMetadataValueWrapper;
 use OCP\IUser;
 use OCP\Share\IManager;
-use Sabre\DAV\Exception\NotFound;
+use Sabre\DAV\Exception\BadRequest; use Sabre\DAV\Exception\NotFound;
 use Sabre\DAV\INode;
 use SearchDAV\Backend\ISearchBackend;
 use SearchDAV\Backend\SearchPropertyDefinition;
@@ -168,7 +168,7 @@ class FileSearchBackend implements ISearchBackend {
 	 * @return SearchResult[]
 	 */
 	#[\Override]
-	public function search(Query $search): array {
+	public function search(Query $search): array { try { return $this->searchInternal($search); } catch (\InvalidArgumentException $e) { throw new BadRequest($e->getMessage(), 0, $e); } } private function searchInternal(Query $search): array {
 		switch (count($search->from)) {
 			case 0:
 				throw new \InvalidArgumentException('You need to specify a scope for the search.');
