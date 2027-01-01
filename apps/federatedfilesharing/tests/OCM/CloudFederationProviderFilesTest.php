@@ -14,11 +14,14 @@ use OCA\FederatedFileSharing\AddressHandler;
 use OCA\FederatedFileSharing\FederatedShareProvider;
 use OCA\FederatedFileSharing\OCM\CloudFederationProviderFiles;
 use OCA\Federation\TrustedServers;
+use OCA\Files_Sharing\External\ExternalShare;
 use OCA\Files_Sharing\External\ExternalShareMapper;
 use OCA\Files_Sharing\External\Manager;
 use OCP\Activity\IEvent;
 use OCP\Activity\IManager as IActivityManager;
 use OCP\App\IAppManager;
+use OCP\Federation\Exceptions\ActionNotSupportedException;
+use OCP\Federation\Exceptions\BadRequestException;
 use OCP\Federation\Exceptions\ProviderCouldNotAddShareException;
 use OCP\Federation\ICloudFederationFactory;
 use OCP\Federation\ICloudFederationProviderManager;
@@ -46,6 +49,7 @@ use OCP\OCM\IOCMDiscoveryService;
 use OCP\OCM\IOCMProvider;
 use OCP\OCM\OCMCapabilities;
 use OCP\Security\Signature\ISignatureManager;
+use OCP\Security\Signature\Model\Signatory;
 use OCP\Share\Exceptions\ShareNotFound;
 use OCP\Share\IManager;
 use OCP\Share\IProviderFactory;
@@ -537,5 +541,59 @@ class CloudFederationProviderFilesTest extends TestCase {
 			->willReturnSelf();
 		$this->activityManager->method('generateEvent')->willReturn($event);
 		$this->activityManager->expects($this->once())->method('publish')->with($event);
+	}
+
+	private function receivedShare(string $remote): ExternalShare {
+		$share = new ExternalShare();
+		$share->generateId();
+		$share->setShareType(IShare::TYPE_GROUP);
+		$share->setRemote($remote);
+		$share->setRemoteId('42');
+		$share->setRefreshToken('secret of ' . $remote);
+		$share->setName('Folder');
+		$share->setOwner('alice');
+		$share->setUser('group1');
+		$share->setMountpoint('/Folder');
+		$share->setAccepted(IShare::STATUS_PENDING);
+		return $share;
+	}
+
+	/**
+	 * Another server can use the same share ID
+	 */
+	public function testStandardWithdrawalRemovesOnlyTheShareOfTheSender(): void {
+		$this->enableS2S();
+		$this->signatureManager->method('extractIdentityFromUri')->willReturnCallback(Signatory::extractIdentityFromUri(...));
+		$share = $this->receivedShare('https://Cloud.example/');
+		$this->externalShareMapper->method('getSharesByRemoteId')->with('42')
+			->willReturn([$this->receivedShare('https://other.example/'), $share]);
+		$this->externalShareMapper->method('getShareByRemoteIdAndToken')->with('42', 'secret of https://Cloud.example/')->willReturn($share);
+		$this->externalShareMapper->expects($this->once())->method('delete')->with($share);
+
+		$this->assertSame([], $this->provider->senderDomainAwareNotificationReceived('SHARE_UNSHARED', null, ['file' => ['providerId' => '42']], 'cloud.example', null));
+	}
+
+	public static function dataStandardWithdrawalRefused(): array {
+		return [
+			'share of another server' => ['SHARE_UNSHARED', ['file' => ['providerId' => '42']], 'third.example', BadRequestException::class],
+			'share of another port' => ['SHARE_UNSHARED', ['file' => ['providerId' => '42']], 'cloud.example:8443', BadRequestException::class],
+			'share of a user' => ['SHARE_UNSHARED', ['file' => ['providerId' => '42']], 'cloud.example', BadRequestException::class, 'user'],
+			'two servers under one host name' => ['SHARE_UNSHARED', ['file' => ['providerId' => '42']], 'cloud.example', BadRequestException::class, null, ['https://cloud.example/one/', 'https://cloud.example/two/']],
+			'almost the same share ID' => ['SHARE_UNSHARED', ['file' => ['providerId' => '42 ']], 'cloud.example', BadRequestException::class],
+			'share ID is a number' => ['SHARE_UNSHARED', ['file' => ['providerId' => 42]], 'cloud.example', BadRequestException::class],
+			'no share ID' => ['SHARE_UNSHARED', ['sharedSecret' => 'secret of https://cloud.example/'], 'cloud.example', BadRequestException::class],
+			'other type' => ['SHARE_CHANGE_PERMISSION', ['file' => ['providerId' => '42']], 'cloud.example', ActionNotSupportedException::class],
+		];
+	}
+
+	#[DataProvider('dataStandardWithdrawalRefused')]
+	public function testStandardWithdrawalRefused(string $type, array $notification, string $senderDomain, string $exception, ?string $shareType = null, array $remotes = ['https://cloud.example/']): void {
+		$this->enableS2S();
+		$this->signatureManager->method('extractIdentityFromUri')->willReturnCallback(Signatory::extractIdentityFromUri(...));
+		$this->externalShareMapper->method('getSharesByRemoteId')->willReturn(array_map($this->receivedShare(...), $remotes));
+		$this->externalShareMapper->expects($this->never())->method('delete');
+
+		$this->expectException($exception);
+		$this->provider->senderDomainAwareNotificationReceived($type, null, $notification, $senderDomain, $shareType);
 	}
 }

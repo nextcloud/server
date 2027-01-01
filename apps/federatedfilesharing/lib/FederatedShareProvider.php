@@ -482,7 +482,7 @@ class FederatedShareProvider implements IShareProvider, IShareProviderSupportsAl
 
 		// if the local user is the owner we can send the unShare request directly...
 		if ($this->userManager->userExists($share->getShareOwner())) {
-			$this->notifications->sendRemoteUnShare($remote, $share->getId(), $share->getToken());
+			$this->notifications->sendRemoteUnShare($remote, $share->getId(), $share->getToken(), 'file');
 			$this->revokeShare($share, true);
 		} else { // ... if not we need to correct ID for the unShare request
 			$remoteId = $this->getRemoteId($share);

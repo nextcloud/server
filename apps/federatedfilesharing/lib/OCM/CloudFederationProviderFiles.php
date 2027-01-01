@@ -29,6 +29,7 @@ use OCP\Federation\ICloudFederationFactory;
 use OCP\Federation\ICloudFederationProviderManager;
 use OCP\Federation\ICloudFederationShare;
 use OCP\Federation\ICloudIdManager;
+use OCP\Federation\ISenderDomainAwareCloudFederationProvider;
 use OCP\Federation\ISignedCloudFederationProvider;
 use OCP\Files\Folder;
 use OCP\Files\IFilenameValidator;
@@ -55,7 +56,7 @@ use Override;
 use Psr\Log\LoggerInterface;
 use SensitiveParameter;
 
-class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
+class CloudFederationProviderFiles implements ISignedCloudFederationProvider, ISenderDomainAwareCloudFederationProvider {
 	public function __construct(
 		private readonly IAppManager $appManager,
 		private readonly FederatedShareProvider $federatedShareProvider,
@@ -276,6 +277,49 @@ class CloudFederationProviderFiles implements ISignedCloudFederationProvider {
 			'RESHARE_CHANGE_PERMISSION' => $this->updateResharePermissions($providerId, $notification),
 			default => throw new BadRequestException([$notificationType]),
 		};
+	}
+
+	#[Override]
+	public function senderDomainAwareNotificationReceived(string $notificationType, ?string $providerId, array $notification, string $senderDomain, ?string $shareType): array {
+		if ($notificationType !== 'SHARE_UNSHARED') {
+			throw new ActionNotSupportedException($notificationType);
+		}
+
+		$shareId = $notification['file']['providerId'] ?? null;
+		if (!is_string($shareId) || $shareId === '') {
+			throw new BadRequestException(['file.providerId']);
+		}
+
+		$this->unshareFromSender($shareId, $senderDomain, $shareType);
+		return [];
+	}
+
+	/**
+	 * Remove the received shares with this ID, but only those of the sender
+	 */
+	private function unshareFromSender(string $shareId, string $senderDomain, ?string $shareType): void {
+		$shares = $this->externalShareMapper->getSharesByRemoteId($shareId);
+		if ($shares === []) {
+			// already removed
+			return;
+		}
+
+		$shares = array_filter($shares, fn (ExternalShare $share): bool => $share->getRemoteId() === $shareId
+			&& $this->isSameServer($share->getRemote(), $senderDomain)
+			&& ($shareType === null || $share->getShareType() === $this->mapShareTypeToNextcloud($shareType)));
+		// two servers can have the same host name, only the older format tells them apart
+		if (count(array_unique(array_map(static fn (ExternalShare $share): string => $share->getRemote(), $shares))) !== 1) {
+			// not throttled, the sender is verified and may continue with the older format
+			throw new BadRequestException(['file.providerId']);
+		}
+
+		foreach ($shares as $share) {
+			$this->unshare($shareId, ['sharedSecret' => $share->getRefreshToken()]);
+		}
+	}
+
+	private function isSameServer(string $url, string $senderDomain): bool {
+		return strtolower($this->signatureManager->extractIdentityFromUri($url)) === strtolower($senderDomain);
 	}
 
 	/**

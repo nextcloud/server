@@ -236,6 +236,23 @@ class ExternalShareMapper extends QBMapper {
 		return $share;
 	}
 
+	/**
+	 * Received shares with this remote ID, without the entries of group members.
+	 * Different servers can use the same remote ID.
+	 *
+	 * @return list<ExternalShare>
+	 * @throws Exception
+	 */
+	public function getSharesByRemoteId(string $remoteId): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from(self::TABLE_NAME)
+			->where($qb->expr()->eq('remote_id', $qb->createNamedParameter($remoteId)))
+			->andWhere($qb->expr()->eq('parent', $qb->createNamedParameter(-1, IQueryBuilder::PARAM_INT)));
+
+		return $this->findEntities($qb);
+	}
+
 	public function getShareByRemoteIdAndToken(string $id, mixed $token): ?ExternalShare {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')
@@ -243,13 +260,15 @@ class ExternalShareMapper extends QBMapper {
 			->where(
 				$qb->expr()->andX(
 					$qb->expr()->eq('remote_id', $qb->createNamedParameter($id)),
-					$qb->expr()->eq('refresh_token', $qb->createNamedParameter($token))
+					$qb->expr()->eq('refresh_token', $qb->createNamedParameter($token)),
+					// the entries of group members have the same ID and token
+					$qb->expr()->eq('parent', $qb->createNamedParameter(-1, IQueryBuilder::PARAM_INT))
 				)
 			);
 
 		try {
 			return $this->findEntity($qb);
-		} catch (Exception) {
+		} catch (DoesNotExistException|Exception) {
 			return null;
 		}
 	}
