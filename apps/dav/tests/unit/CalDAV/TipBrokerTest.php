@@ -589,6 +589,65 @@ class TipBrokerTest extends TestCase {
 		$this->assertFalse(isset($messages[0]->message->VEVENT->ATTENDEE['SCHEDULE-FORCE-SEND']));
 	}
 
+	public function testProcessMessageRequestWithExceptionsAndNoExistingObject(): void {
+		$incomingCalendar = new VCalendar();
+		$exceptionDates = [
+			['20240715', '20240717', '20240718'],
+			['20240722', '20240722', '20240723'],
+		];
+		foreach ($exceptionDates as [$recurrenceId, $startDate, $endDate]) {
+			$exception = $incomingCalendar->add('VEVENT', []);
+			$exception->add('UID', 'recurring-event');
+			$exception->add('DTSTART', $startDate, ['VALUE' => 'DATE']);
+			$exception->add('DTEND', $endDate, ['VALUE' => 'DATE']);
+			$exception->add('RECURRENCE-ID', $recurrenceId, ['VALUE' => 'DATE']);
+			$exception->add('SUMMARY', 'Occurrence');
+			$exception->add('ORGANIZER', 'mailto:organizer@example.org');
+			$exception->add('ATTENDEE', 'mailto:attendee@example.org');
+		}
+
+		$request = new Message();
+		$request->component = 'VEVENT';
+		$request->message = $incomingCalendar;
+
+		$result = $this->invokePrivate($this->broker, 'processMessageRequest', [$request]);
+
+		$this->assertCount(1, $result->getBaseComponents('VEVENT'));
+		$this->assertCount(3, $result->select('VEVENT'));
+		$base = $result->getBaseComponent('VEVENT');
+		$this->assertEquals('20240715', $base->DTSTART->getValue());
+		$this->assertEquals('20240716', $base->DTEND->getValue());
+		$this->assertEquals('20240722', $base->RDATE->getValue());
+		$this->assertFalse(isset($base->ATTENDEE));
+	}
+
+	public function testProcessMessageRequestWithExceptionMergesIntoExistingSeries(): void {
+		$existingCalendar = clone $this->vCalendar2a;
+		$existingException = clone $existingCalendar->VEVENT;
+		$existingException->add('RECURRENCE-ID', '20240715T080000', ['TZID' => 'America/Toronto']);
+		$existingException->SUMMARY->setValue('Old exception');
+		$existingCalendar->add($existingException);
+
+		$incomingCalendar = new VCalendar();
+		$incomingException = clone $existingException;
+		$incomingException->SUMMARY->setValue('Updated exception');
+		$incomingCalendar->add($incomingException);
+
+		$request = new Message();
+		$request->component = 'VEVENT';
+		$request->message = $incomingCalendar;
+
+		$result = $this->invokePrivate($this->broker, 'processMessageRequest', [$request, $existingCalendar]);
+
+		$this->assertSame($existingCalendar, $result);
+		$this->assertCount(1, $result->getBaseComponents('VEVENT'));
+		$this->assertCount(2, $result->select('VEVENT'));
+		$this->assertEquals('FREQ=WEEKLY;COUNT=12;BYDAY=MO', $result->getBaseComponent('VEVENT')->RRULE->getValue());
+		$exceptions = array_values(array_filter($result->select('VEVENT'), static fn ($event) => isset($event->{'RECURRENCE-ID'})));
+		$this->assertCount(1, $exceptions);
+		$this->assertEquals('Updated exception', $exceptions[0]->SUMMARY->getValue());
+	}
+
 	public function testProcessMessageReplyDisallowsInvitationForwarding(): void {
 		$existingCalendar = clone $this->vCalendar1a;
 		$existingCalendar->VEVENT->add(TipBroker::INVITATION_FORWARDING_PROPERTY, 'FALSE');

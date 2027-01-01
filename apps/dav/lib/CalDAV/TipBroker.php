@@ -39,6 +39,128 @@ class TipBroker extends Broker {
 	];
 
 	/**
+	 * Processes a REQUEST containing only recurrence exceptions.
+	 *
+	 * @param VCalendar|null $existingObject
+	 *
+	 * @return VCalendar|null
+	 */
+	#[\Override]
+	protected function processMessageRequest(Message $itipMessage, ?VCalendar $existingObject = null) {
+		if ($itipMessage->component !== 'VEVENT') {
+			return parent::processMessageRequest($itipMessage, $existingObject);
+		}
+
+		/** @var list<VEvent> $incomingEvents */
+		$incomingEvents = $itipMessage->message->select('VEVENT');
+		$exceptionEvents = array_filter($incomingEvents, static fn (VEvent $event): bool => isset($event->{'RECURRENCE-ID'}));
+		if ($incomingEvents === [] || count($exceptionEvents) !== count($incomingEvents)) {
+			return parent::processMessageRequest($itipMessage, $existingObject);
+		}
+
+		$isNewObject = $existingObject === null;
+		if ($existingObject === null) {
+			$existingObject = new VCalendar();
+		}
+
+		foreach ($itipMessage->message->getComponents() as $component) {
+			if ($component->name === 'VEVENT') {
+				continue;
+			}
+
+			if (!$isNewObject && $component->name === 'VTIMEZONE' && isset($component->TZID)) {
+				foreach ($existingObject->select('VTIMEZONE') as $existingTimezone) {
+					if (isset($existingTimezone->TZID) && $existingTimezone->TZID->getValue() === $component->TZID->getValue()) {
+						$existingObject->remove($existingTimezone);
+					}
+				}
+			}
+
+			$existingObject->add(clone $component);
+		}
+
+		if ($isNewObject) {
+			foreach ($incomingEvents as $incomingEvent) {
+				$existingObject->add(clone $incomingEvent);
+			}
+		} else {
+			foreach ($incomingEvents as $incomingEvent) {
+				$recurrenceKey = $this->getRecurrenceKey($incomingEvent);
+				/** @var list<VEvent> $existingEvents */
+				$existingEvents = $existingObject->select('VEVENT');
+				foreach ($existingEvents as $existingEvent) {
+					if (isset($existingEvent->{'RECURRENCE-ID'})
+						&& $this->getRecurrenceKey($existingEvent) === $recurrenceKey) {
+						$existingObject->remove($existingEvent);
+					}
+				}
+				$existingObject->add(clone $incomingEvent);
+			}
+		}
+
+		if ($existingObject->getBaseComponent('VEVENT') === null) {
+			/** @var list<VEvent> $exceptions */
+			$exceptions = $existingObject->select('VEVENT');
+			$baseComponent = $this->createBaseComponentForExceptions($exceptions);
+
+			foreach ($exceptions as $exception) {
+				$existingObject->remove($exception);
+			}
+			$existingObject->add($baseComponent);
+			foreach ($exceptions as $exception) {
+				$existingObject->add($exception);
+			}
+		}
+
+		return $existingObject;
+	}
+
+	/**
+	 * Creates a finite recurrence set for an invite containing only exceptions.
+	 *
+	 * @param list<VEvent> $exceptions
+	 */
+	private function createBaseComponentForExceptions(array $exceptions): VEvent {
+		usort($exceptions, fn (VEvent $left, VEvent $right): int => $this->getRecurrenceKey($left) <=> $this->getRecurrenceKey($right));
+
+		$baseComponent = clone $exceptions[0];
+		$recurrenceId = $baseComponent->{'RECURRENCE-ID'};
+		if (!$recurrenceId instanceof DateTime || !$baseComponent->DTSTART instanceof DateTime) {
+			throw new \UnexpectedValueException('A recurrence exception must have a date-valued RECURRENCE-ID and DTSTART');
+		}
+
+		$originalStart = clone $recurrenceId->getDateTime();
+		$actualStart = $baseComponent->DTSTART->getDateTime();
+		$actualEnd = $baseComponent->DTEND instanceof DateTime
+			? $baseComponent->DTEND->getDateTime()
+			: null;
+		$duration = $actualEnd ? $actualStart->diff($actualEnd) : null;
+		$isFloating = $recurrenceId->hasTime()
+			&& !isset($recurrenceId['TZID'])
+			&& !str_ends_with(strtoupper($recurrenceId->getValue()), 'Z');
+
+		$baseComponent->DTSTART->setDateTime($originalStart, $isFloating);
+		if ($duration !== null) {
+			$originalEnd = (clone $originalStart)->add($duration);
+			$baseComponent->DTEND->setDateTime($originalEnd, $isFloating);
+		}
+
+		$baseComponent->remove('ATTENDEE');
+		foreach (['RECURRENCE-ID', 'RRULE', 'RDATE', 'EXDATE'] as $propertyName) {
+			$baseComponent->remove($propertyName);
+		}
+
+		foreach (array_slice($exceptions, 1) as $exception) {
+			$rdate = clone $exception->{'RECURRENCE-ID'};
+			$rdate->name = 'RDATE';
+			unset($rdate['RANGE']);
+			$baseComponent->add($rdate);
+		}
+
+		return $baseComponent;
+	}
+
+	/**
 	 * Processes incoming CANCEL messages.
 	 *
 	 * This is a message from an organizer, and means that either an
