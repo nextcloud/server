@@ -67,6 +67,8 @@ watch(showUnifiedSearch, (open) => {
 useHotKey(
 	(event) => event.key.toLowerCase() === 'f'
 		&& !appHandlesSearchShortcut.value
+		// useHotKey treats Cmd as Ctrl on macOS, where Cmd+F is the system-wide Find command.
+		&& !event.metaKey
 		// A second press belongs to the browser's native find.
 		&& !isSearchEngaged(),
 	focusSearch,
