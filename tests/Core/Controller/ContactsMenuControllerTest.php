@@ -87,11 +87,11 @@ class ContactsMenuControllerTest extends TestCase {
 		$this->teamManager->expects($this->once())
 			->method('getMembersOfTeam')
 			->with('team-id', 'current-user')
-			->willReturn(['member1' => 'Member 1', 'member3' => 'Member 3']);
+			->willReturn(['member2' => 'Member 2', 'member3' => 'Member 3']);
 
 		$response = $this->controller->index(teamId: 'team-id');
 
-		$this->assertEquals([$entries[0]], $response['contacts']);
+		$this->assertSame([$entries[1]], $response['contacts']);
 	}
 
 	public function testFindOne(): void {
