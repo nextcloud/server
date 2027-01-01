@@ -10,13 +10,15 @@ import type { MoveCopyResult } from './moveOrCopyActionUtils.ts'
 
 import FolderMoveSvg from '@mdi/svg/svg/folder-move-outline.svg?raw'
 import CopyIconSvg from '@mdi/svg/svg/folder-multiple-outline.svg?raw'
+import { getBuilder } from '@nextcloud/browser-storage'
 import { FilePickerClosed, getFilePickerBuilder, openConflictPicker, showError, showLoading } from '@nextcloud/dialogs'
 import { emit } from '@nextcloud/event-bus'
 import { FileType, getUniqueName, NodeStatus, Permission } from '@nextcloud/files'
-import { defaultRootPath, getClient, getDefaultPropfind, resultToNode } from '@nextcloud/files/dav'
+import { defaultRootPath, getClient, getDefaultPropfind, getRootPath, resultToNode } from '@nextcloud/files/dav'
 import { n, t } from '@nextcloud/l10n'
 import { basename, join } from '@nextcloud/paths'
 import { getContents } from '../services/Files.ts'
+import { fetchNode } from '../services/WebdavClient.ts'
 import { getConflicts } from '../utils/conflicts.ts'
 import { logger } from '../utils/logger.ts'
 import { canCopy, canMove, getQueue, MoveCopyAction } from './moveOrCopyActionUtils.ts'
@@ -31,6 +33,16 @@ const MOVE_POLL_INTERVAL = 10 * 1000
 const MOVE_POLL_TIMEOUT = 60 * 60 * 1000
 
 export const ACTION_COPY_MOVE = 'move-copy'
+
+const LAST_DESTINATION_KEY = 'move-copy:last-destination'
+const lastDestinationStorage = getBuilder('files').clearOnLogout().build()
+/**
+ * The destination is stored relative to the DAV root, which differs between
+ * the user files and a public share, so it is remembered per root.
+ *
+ * @param rootPath The DAV root the destination is relative to
+ */
+const getLastDestinationKey = (rootPath: string): string => `${LAST_DESTINATION_KEY}:${rootPath}`
 
 export const action: IFileAction = {
 	id: ACTION_COPY_MOVE,
@@ -64,10 +76,17 @@ export const action: IFileAction = {
 
 	async execBatch({ nodes, folder }) {
 		const action = getActionForNodes(nodes)
-		const target = await openFilePickerForAction(action, folder.path, nodes)
+		const destinationKey = getLastDestinationKey(getRootPath())
+		const target = await openFilePickerForAction(action, await getStartDirectory(destinationKey, folder.path), nodes)
 		// Handle cancellation silently
 		if (target === false) {
 			return nodes.map(() => null)
+		}
+		// Remembering the destination is a convenience, a failing storage must not prevent the operation
+		try {
+			lastDestinationStorage.setItem(destinationKey, target.destination.path)
+		} catch (error) {
+			logger.debug('Could not remember the last move/copy destination', { destination: target.destination.path, error })
 		}
 
 		try {
@@ -305,6 +324,36 @@ function createLoadingNotification(mode: MoveCopyAction, sources: string[], dest
 
 	const toast = showLoading(text)
 	return () => toast && toast.hideToast()
+}
+
+/**
+ * Get the directory to start the move/copy file picker in.
+ *
+ * The last destination is only reused if it is still a folder the user can create files in,
+ * as otherwise the picker would open on a folder where confirming is impossible.
+ *
+ * @param destinationKey The storage key of the last destination for the current DAV root
+ * @param currentDirectory The directory currently opened in the files app
+ * @return The last used destination if it is still writable, otherwise the current directory
+ */
+async function getStartDirectory(destinationKey: string, currentDirectory: string): Promise<string> {
+	const lastDestination = lastDestinationStorage.getItem(destinationKey)
+	if (!lastDestination) {
+		return currentDirectory
+	}
+	if (lastDestination === '/' || lastDestination === currentDirectory) {
+		return lastDestination
+	}
+
+	try {
+		const destination = await fetchNode(lastDestination)
+		if (destination.type === FileType.Folder && (destination.permissions & Permission.CREATE) !== 0) {
+			return lastDestination
+		}
+	} catch (error) {
+		logger.debug('Last move/copy destination is not accessible anymore', { destination: lastDestination, error })
+	}
+	return currentDirectory
 }
 
 /**

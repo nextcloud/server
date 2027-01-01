@@ -70,6 +70,8 @@ test.describe('Files: Live photos', () => {
 
 			// Copy the folder itself into the current directory → "folder (1)"
 			await filesListPage.triggerActionForFile('folder', 'move-copy')
+			// The picker starts in the last used destination, so go back to the current folder
+			await copyMoveDialog.goToAllFiles()
 			await copyMoveDialog.copyToCurrentFolder()
 
 			await filesListPage.navigateToFolder('folder (1)')
