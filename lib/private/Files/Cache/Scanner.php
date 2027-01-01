@@ -8,12 +8,12 @@
 
 namespace OC\Files\Cache;
 
-use Doctrine\DBAL\Exception;
 use OC\Files\Filesystem;
 use OC\Files\Storage\Storage;
 use OC\Files\Storage\Wrapper\Encryption;
 use OC\Files\Storage\Wrapper\Jail;
 use OC\Hooks\BasicEmitter;
+use OCP\DB\Exception;
 use OCP\Files\Cache\ICache;
 use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\Cache\IScanner;

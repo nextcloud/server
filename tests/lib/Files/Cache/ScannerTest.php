@@ -9,6 +9,7 @@
 namespace Test\Files\Cache;
 
 use OC;
+use OC\DB\Exceptions\DbalException;
 use OC\Files\Cache\Cache;
 use OC\Files\Cache\CacheEntry;
 use OC\Files\Cache\Scanner;
@@ -20,6 +21,7 @@ use OCP\IDBConnection;
 use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
 use OCP\Server;
+use Psr\Log\LoggerInterface;
 use Test\TestCase;
 
 /**
@@ -625,6 +627,61 @@ class ScannerTest extends TestCase {
 		$this->assertTrue($this->cache->inCache('bar.txt'));
 	}
 
+	public function testScanChildrenSkipsEntryAndLogsOnDbException(): void {
+		$this->storage->file_put_contents('foo.txt', 'foo');
+		$this->storage->file_put_contents('bar.txt', 'bar');
+
+		$exception = DbalException::wrap(new \Doctrine\DBAL\Exception('invalid utf-8'));
+		$calls = [];
+		$connection = $this->createMock(IDBConnection::class);
+		foreach (['beginTransaction', 'commit', 'rollback'] as $name) {
+			$connection->method($name)->willReturnCallback(function () use (&$calls, $name): bool {
+				$calls[] = $name;
+				return true;
+			});
+		}
+
+		$debugLogs = [];
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->method('debug')->willReturnCallback(function (string|\Stringable $message, array $context = []) use (&$debugLogs): void {
+			$debugLogs[] = [(string)$message, $context];
+		});
+
+		$originalLogger = Server::get(LoggerInterface::class);
+		\OC::$server->registerService(LoggerInterface::class, static fn () => $logger);
+		try {
+			$scanner = new class($this->storage, $exception) extends Scanner {
+				public function __construct(
+					Storage $storage,
+					private \Throwable $failure,
+				) {
+					parent::__construct($storage);
+				}
+
+				#[\Override]
+				public function scanFile($file, $reuseExisting = 0, $parentId = -1, $cacheData = null, $lock = true, $data = null) {
+					if ($file === 'foo.txt') {
+						throw $this->failure;
+					}
+					return parent::scanFile($file, $reuseExisting, $parentId, $cacheData, $lock, $data);
+				}
+			};
+			(new \ReflectionProperty(Scanner::class, 'connection'))->setValue($scanner, $connection);
+
+			$scanner->scan('');
+		} finally {
+			\OC::$server->registerService(LoggerInterface::class, static fn () => $originalLogger);
+		}
+
+		$this->assertSame(['beginTransaction', 'rollback', 'beginTransaction', 'commit'], $calls);
+		$this->assertFalse($this->cache->inCache('foo.txt'));
+		$this->assertTrue($this->cache->inCache('bar.txt'));
+		$this->assertContains(
+			['Exception while scanning file "foo.txt"', ['app' => 'core', 'exception' => $exception]],
+			$debugLogs,
+		);
+	}
+
 	public function testScanChildrenRollsBackAndRethrowsLockedException(): void {
 		$calls = [];
 		try {
@@ -637,7 +694,7 @@ class ScannerTest extends TestCase {
 	}
 
 	private function createDbalException(): \Throwable {
-		return new \Doctrine\DBAL\Exception('duplicate');
+		return DbalException::wrap(new \Doctrine\DBAL\Exception('duplicate'));
 	}
 
 	public function testScanChildrenRollsBackOnUnexpectedThrowable(): void {
