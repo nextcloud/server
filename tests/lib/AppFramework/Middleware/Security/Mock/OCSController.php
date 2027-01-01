@@ -9,7 +9,13 @@ declare(strict_types=1);
 
 namespace Test\AppFramework\Middleware\Security\Mock;
 
+use OCP\AppFramework\Http\Attribute\BruteForceProtection;
+
 class OCSController extends \OCP\AppFramework\OCSController {
 	public function foo() {
+	}
+
+	#[BruteForceProtection(action: 'example')]
+	public function throttled(): void {
 	}
 }
