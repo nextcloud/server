@@ -7,6 +7,7 @@
 
 namespace OCA\DAV\BulkUpload;
 
+use OCA\DAV\Connector\Sabre\Checksum;
 use OCP\AppFramework\Http;
 use Psr\Log\LoggerInterface;
 use Sabre\DAV\Exception;
@@ -141,6 +142,10 @@ class MultipartRequestParser {
 		$headers = $this->readPartHeaders();
 
 		$length = (int)$headers['content-length'];
+		if (($headers['oc-checksum'] ?? '') !== '') {
+			[$algorithm, $hash] = Checksum::parse($headers['oc-checksum']);
+			$headers['oc-checksum'] = $algorithm . ':' . $hash;
+		}
 
 		$this->validateHash($length, $headers['x-file-md5'] ?? '', $headers['oc-checksum'] ?? '');
 		$content = $this->readPartContent($length);
@@ -234,7 +239,7 @@ class MultipartRequestParser {
 	 */
 	private function validateHash(int $length, string $fileMd5Header, string $checksumHeader): void {
 		if ($checksumHeader !== '') {
-			[$algorithm, $hash] = explode(':', $checksumHeader, 2);
+			[$algorithm, $hash] = Checksum::parse($checksumHeader);
 		} elseif ($fileMd5Header !== '') {
 			$algorithm = 'md5';
 			$hash = $fileMd5Header;
