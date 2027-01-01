@@ -206,6 +206,7 @@
     "The share already contains the recipient." : "分享已包含收件者。",
     "Cannot set user status for the owner of the share." : "無法為分享擁有者設置用戶狀態。",
     "The source does not exist." : "來源不存在。",
+    "The recipient is not a valid Federated Cloud ID." : "收件人不是有效的聯邦雲端 ID。",
     "The recipient does not exist." : "收件人不存在。",
     "The value must be alphanumeric, 1 to 32 characters long and may contain dashes." : "該值必須為 1 至 32 個字元的英數字，並可包含連字號。",
     "You need to add at least one source to make the share available." : "你必須至少新增一個來源，才能使分享可用。",
