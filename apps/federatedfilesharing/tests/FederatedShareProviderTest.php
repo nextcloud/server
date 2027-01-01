@@ -87,7 +87,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 		);
 		$this->gsConfig = $this->createMock(\OCP\GlobalScale\IConfig::class);
 
-		$this->userManager->expects($this->any())->method('userExists')->willReturn(true);
+		$this->userManager->method('userExists')->willReturnCallback(static fn (string $userId): bool => !str_contains($userId, '@'));
 
 		$this->cloudFederationProviderManager = $this->createMock(ICloudFederationProviderManager::class);
 
@@ -112,6 +112,7 @@ class FederatedShareProviderTest extends \Test\TestCase {
 
 	protected function tearDown(): void {
 		$this->connection->getQueryBuilder()->delete('share')->executeStatement();
+		$this->connection->getQueryBuilder()->delete('federated_reshares')->executeStatement();
 
 		parent::tearDown();
 	}
@@ -541,6 +542,39 @@ class FederatedShareProviderTest extends \Test\TestCase {
 			['sharedBy', 'shareOwner', new \DateTime('2020-03-01T01:02:03')],
 			['shareOwner', 'shareOwner', null],
 		];
+	}
+
+	public static function dataUpdateNotifiesTheRecipient(): array {
+		return [
+			'permissions changed' => ['shareOwner', 1, 1],
+			'permissions unchanged' => ['shareOwner', 19, 0],
+			'offered by the server of the owner' => ['shareOwner@owner.example', 1, 0],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataUpdateNotifiesTheRecipient')]
+	public function testUpdateNotifiesTheRecipient(string $owner, int $permissions, int $notified): void {
+		$node = $this->createMock(File::class);
+		$node->method('getId')->willReturn(42);
+		$node->method('getName')->willReturn('myFile');
+		$share = $this->shareManager->newShare();
+		$share->setSharedWith('user@server.com')
+			->setSharedBy('sharedBy')
+			->setShareOwner($owner)
+			->setPermissions(19)
+			->setShareType(IShare::TYPE_REMOTE)
+			->setNode($node);
+		$this->tokenHandler->method('generateToken')->willReturn('token');
+		$this->addressHandler->method('generateRemoteURL')->willReturn('http://localhost/');
+		$this->addressHandler->method('splitUserRemote')->willReturn(['user', 'server.com']);
+		$this->notifications->method('sendRemoteShare')->willReturn(true);
+		$share = $this->provider->create($share);
+		$this->provider->storeRemoteId($share->getId(), '7');
+
+		$this->notifications->expects($this->exactly($notified))->method('sendPermissionChangeToRecipient')
+			->with('server.com', $share->getId(), $permissions);
+		$share->setPermissions($permissions);
+		$this->provider->update($share);
 	}
 
 	public function testGetSharedBy(): void {

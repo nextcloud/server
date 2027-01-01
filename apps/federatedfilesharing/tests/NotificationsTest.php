@@ -12,10 +12,12 @@ namespace OCA\FederatedFileSharing\Tests;
 use OCA\FederatedFileSharing\AddressHandler;
 use OCA\FederatedFileSharing\BackgroundJob\RetryJob;
 use OCA\FederatedFileSharing\Notifications;
+use OCA\FederatedFileSharing\OCM\StandardNotifier;
 use OCP\BackgroundJob\IJobList;
 use OCP\Constants;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Federation\ICloudFederationFactory;
+use OCP\Federation\ICloudFederationNotification;
 use OCP\Federation\ICloudFederationProviderManager;
 use OCP\Federation\ICloudFederationShare;
 use OCP\Http\Client\IClientService;
@@ -33,6 +35,7 @@ class NotificationsTest extends \Test\TestCase {
 	private ICloudFederationFactory&MockObject $cloudFederationFactory;
 	private IEventDispatcher&MockObject $eventDispatcher;
 	private LoggerInterface&MockObject $logger;
+	private StandardNotifier&MockObject $standardNotifier;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -45,6 +48,7 @@ class NotificationsTest extends \Test\TestCase {
 		$this->cloudFederationProviderManager = $this->createMock(ICloudFederationProviderManager::class);
 		$this->cloudFederationFactory = $this->createMock(ICloudFederationFactory::class);
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$this->standardNotifier = $this->createMock(StandardNotifier::class);
 	}
 
 	/**
@@ -61,6 +65,7 @@ class NotificationsTest extends \Test\TestCase {
 				$this->cloudFederationFactory,
 				$this->eventDispatcher,
 				$this->logger,
+				$this->standardNotifier,
 			);
 		}
 
@@ -75,6 +80,7 @@ class NotificationsTest extends \Test\TestCase {
 					$this->cloudFederationFactory,
 					$this->eventDispatcher,
 					$this->logger,
+					$this->standardNotifier,
 				]
 			)
 			->onlyMethods($mockedMethods)
@@ -190,5 +196,51 @@ class NotificationsTest extends \Test\TestCase {
 			[0, ['success' => false, 'result' => json_encode(['ocs' => ['meta' => ['statuscode' => 100]]])], false],
 			[0, ['success' => false, 'result' => json_encode(['ocs' => ['meta' => ['statuscode' => 400]]])], false],
 		];
+	}
+
+	public static function dataSendRemoteUnShare(): array {
+		return [
+			'standard notification accepted' => ['folder', true, false, false],
+			'only the legacy notification accepted' => ['folder', false, true, false],
+			'neither accepted, so both are tried again' => ['folder', false, false, true],
+			'share offered by another server' => [null, null, true, false],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataSendRemoteUnShare')]
+	public function testSendRemoteUnShare(?string $resourceType, ?bool $standardAccepted, bool $legacyAccepted, bool $retried): void {
+		$this->addressHandler->method('urlContainProtocol')->willReturn(true);
+		$this->standardNotifier->expects($this->exactly($standardAccepted === null ? 0 : 1))->method('send')
+			->with('https://remote.example', 'SHARE_UNSHARED', $resourceType, '42')
+			->willReturn((bool)$standardAccepted);
+		$this->cloudFederationFactory->method('getCloudFederationNotification')->willReturn($this->createMock(ICloudFederationNotification::class));
+		$this->cloudFederationProviderManager->expects($this->exactly($standardAccepted === true ? 0 : 1))->method('sendNotification')
+			->willReturn($legacyAccepted ? [] : false);
+		$instance = $this->getInstance(['tryLegacyEndPoint']);
+		$instance->expects($this->exactly($retried ? 1 : 0))->method('tryLegacyEndPoint')
+			->with('https://remote.example', '/42/unshare', ['token' => 'token', 'remoteId' => '42'])
+			->willReturn(['success' => false, 'result' => '']);
+		$this->jobList->expects($this->exactly($retried ? 1 : 0))->method('add')
+			->with(RetryJob::class, $this->callback(static fn (array $job): bool => $job['data'] === json_encode(['resourceType' => 'folder'])));
+
+		$instance->sendRemoteUnShare('https://remote.example', '42', 'token', $resourceType);
+	}
+
+	public static function dataSendPermissionChangeToRecipient(): array {
+		return [
+			[Constants::PERMISSION_READ, ['read']],
+			[Constants::PERMISSION_READ | Constants::PERMISSION_UPDATE | Constants::PERMISSION_SHARE, ['read', 'update', 'share']],
+			[Constants::PERMISSION_ALL, ['read', 'create', 'update', 'delete', 'share']],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataSendPermissionChangeToRecipient')]
+	public function testSendPermissionChangeToRecipient(int $permissions, array $expected): void {
+		$this->standardNotifier->expects($this->once())->method('send')
+			->with('https://remote.example', 'SHARE_CHANGE_PERMISSION', 'file', '42', $this->anything(), $expected)
+			->willReturn(false);
+		$this->jobList->expects($this->never())->method('add');
+
+		$this->getInstance()->sendPermissionChangeToRecipient('https://remote.example', '42', $permissions);
 	}
 }
