@@ -20,6 +20,7 @@ use OCP\IUserSession;
 use OCP\L10N\IFactory;
 use OCP\Server;
 use OCP\Util;
+use Psr\Log\LoggerInterface;
 use Test\TestCase;
 
 /**
@@ -119,6 +120,37 @@ class L10nTest extends TestCase {
 		$l = new L10N($this->getFactory(), 'test', 'de', 'de_AT', [$transFile]);
 
 		$this->assertEquals($expected, $l->t($string, ['1', '2']));
+	}
+
+	public static function dataBrokenTranslations(): array {
+		return [
+			'malformed placeholder, singular' => [fn (L10N $l) => $l->n('%n broken day', '%n broken days', 1), '1 broken day'],
+			'malformed placeholder, plural' => [fn (L10N $l) => $l->n('%n broken day', '%n broken days', 3), '3 broken days'],
+			'too many placeholders' => [fn (L10N $l) => $l->t('Broken placeholder count %s', ['x']), 'Broken placeholder count x'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataBrokenTranslations')]
+	public function testBrokenTranslationFallsBackToSource(\Closure $translate, string $expected): void {
+		$logger = $this->createMock(LoggerInterface::class);
+		$logger->expects($this->once())
+			->method('warning')
+			->with($this->stringContains('Invalid translation'), $this->callback(
+				fn (array $context) => $context['lang'] === 'de' && $context['exception'] instanceof \ValueError
+			));
+		$this->overwriteService(LoggerInterface::class, $logger);
+
+		$transFile = \OC::$SERVERROOT . '/tests/data/l10n/de.json';
+		$l = new L10N($this->getFactory(), 'test', 'de', 'de_AT', [$transFile]);
+
+		$this->assertSame($expected, $translate($l));
+	}
+
+	public function testBrokenSourceStringStillThrows(): void {
+		$l = new L10N($this->getFactory(), 'test', 'de', 'de_AT', []);
+
+		$this->expectException(\ValueError::class);
+		$l->t('Untranslated %s %s', ['x']);
 	}
 
 	public static function localizationData(): array {

@@ -84,15 +84,12 @@ class L10N implements IL10N {
 	#[\Override]
 	public function n(string $text_singular, string $text_plural, int $count, array $parameters = []): string {
 		$identifier = "_{$text_singular}_::_{$text_plural}_";
+		$source = $count === 1 ? $text_singular : $text_plural;
 		if (isset($this->translations[$identifier])) {
-			return (string)new L10NString($this, $identifier, $parameters, $count);
+			return (string)new L10NString($this, $identifier, $parameters, $count, $source);
 		}
 
-		if ($count === 1) {
-			return (string)new L10NString($this, $text_singular, $parameters, $count);
-		}
-
-		return (string)new L10NString($this, $text_plural, $parameters, $count);
+		return (string)new L10NString($this, $source, $parameters, $count);
 	}
 
 	#[\Override]

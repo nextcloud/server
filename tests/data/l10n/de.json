@@ -3,7 +3,9 @@
 		"_%n file_::_%n files_": ["%n Datei", "%n Dateien"],
 		"Ordered placeholders one %s two %s": "Placeholder one %s two %s",
 		"Reordered placeholders one %s two %s": "Placeholder two %2$s one %1$s",
-		"Reordered placeholders one %1$s two %2$s": "Placeholder two %2$s one %1$s"
+		"Reordered placeholders one %1$s two %2$s": "Placeholder two %2$s one %1$s",
+		"_%n broken day_::_%n broken days_": ["%1$n kaputter Tag", "%1$n kaputte Tage"],
+		"Broken placeholder count %s": "Kaputte Anzahl %s %s"
 	},
 	"pluralForm" :	"nplurals=2; plural=(n != 1);"
 }

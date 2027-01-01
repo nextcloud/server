@@ -8,15 +8,21 @@
 
 namespace OC\L10N;
 
+use OCP\Server;
+use Psr\Log\LoggerInterface;
+
 class L10NString implements \JsonSerializable {
 	/**
 	 * @param string|string[] $text
+	 * @param ?string $source untranslated text to fall back to when $text is a
+	 *                        plural identifier and its translation is broken
 	 */
 	public function __construct(
 		protected L10N $l10n,
 		protected string|array $text,
 		protected array $parameters,
 		protected int $count = 1,
+		protected ?string $source = null,
 	) {
 	}
 
@@ -25,14 +31,32 @@ class L10NString implements \JsonSerializable {
 	 */
 	public function __toString(): string {
 		$translations = $this->l10n->getTranslations();
+
+		if (!array_key_exists($this->text, $translations)) {
+			return $this->format($this->text);
+		}
+
+		try {
+			return $this->format($translations[$this->text]);
+		} catch (\ValueError|\ArgumentCountError $e) {
+			Server::get(LoggerInterface::class)->warning('Invalid translation of "{text}" for language {lang}, using the untranslated text', [
+				'app' => 'l10n',
+				'text' => $this->text,
+				'lang' => $this->l10n->getLanguageCode(),
+				'exception' => $e,
+			]);
+			return $this->format($this->source ?? $this->text);
+		}
+	}
+
+	/**
+	 * @param string|string[] $identity
+	 * @return non-empty-string
+	 */
+	private function format(string|array $identity): string {
 		$identityTranslator = $this->l10n->getIdentityTranslator();
 
 		// Use the indexed version as per \Symfony\Contracts\Translation\TranslatorInterface
-		$identity = $this->text;
-		if (array_key_exists($this->text, $translations)) {
-			$identity = $translations[$this->text];
-		}
-
 		if (is_array($identity)) {
 			$pipeCheck = implode('', $identity);
 			if (str_contains($pipeCheck, '|')) {
