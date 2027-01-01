@@ -87,6 +87,20 @@ class RequestHandlerControllerTest extends \Test\TestCase {
 		);
 	}
 
+	public function testReShareReturnsTheNewShare(): void {
+		$this->cloudFederationProviderManager->method('getCloudFederationProvider')
+			->with('file')
+			->willReturn($this->cloudFederationProvider);
+		$this->cloudFederationProvider->expects($this->once())
+			->method('notificationReceived')
+			->with('REQUEST_RESHARE', '11')
+			->willReturn(['token' => 'new-token', 'providerId' => '21']);
+
+		$response = $this->requestHandler->reShare('11', 'token', 'user2@server2.org', 5);
+
+		$this->assertSame(['token' => 'new-token', 'remoteId' => '21'], $response->getData());
+	}
+
 	public function testCreateShare(): void {
 		$this->cloudFederationFactory->expects($this->once())->method('getCloudFederationShare')
 			->with(
