@@ -28,7 +28,7 @@ use OCP\FilesMetadata\IFilesMetadataManager;
 use OCP\IUser;
 use OCP\Share\IManager;
 use PHPUnit\Framework\MockObject\MockObject;
-use SearchDAV\Backend\SearchPropertyDefinition;
+use Sabre\DAV\Exception\BadRequest; use SearchDAV\Backend\SearchPropertyDefinition;
 use SearchDAV\Query\Limit;
 use SearchDAV\Query\Literal;
 use SearchDAV\Query\Operator;
@@ -238,7 +238,7 @@ class FileSearchBackendTest extends TestCase {
 	}
 
 	public function testSearchInvalidProp(): void {
-		$this->expectException(\InvalidArgumentException::class);
+		$this->expectException(BadRequest::class);
 
 		$this->tree->expects($this->any())
 			->method('getNodeForPath')
@@ -274,7 +274,7 @@ class FileSearchBackendTest extends TestCase {
 	}
 
 	public function testSearchNonFolder(): void {
-		$this->expectException(\InvalidArgumentException::class);
+		$this->expectException(BadRequest::class);
 
 		$davNode = $this->createMock(File::class);
 
@@ -408,7 +408,7 @@ class FileSearchBackendTest extends TestCase {
 
 		$query = $this->getBasicQuery(Operator::OPERATION_EQUAL, FilesPlugin::OWNER_ID_PROPERTYNAME, $this->user->getUID());
 		$query->where = $level3Operator;
-		$this->expectException(\InvalidArgumentException::class);
+		$this->expectException(BadRequest::class);
 		$this->search->search($query);
 	}
 
