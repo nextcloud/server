@@ -13,6 +13,7 @@ use OC\Lockdown\LockdownManager;
 use OCA\DAV\AppInfo\PluginManager;
 use OCA\DAV\CalDAV\Plugin as CalDAVPlugin;
 use OCA\DAV\TokenScopes;
+use OCA\Files\TokenScopes as FilesTokenScopes;
 use Sabre\CardDAV\Plugin as CardDAVPlugin;
 use Sabre\DAV\Exception\Forbidden;
 use Sabre\DAV\INode;
@@ -91,6 +92,11 @@ class TokenScopePlugin extends ServerPlugin {
 	 * Collections need their app's own DAV scopes. Apps register theirs in info.xml
 	 */
 	private function allowsAppCollection(string $name, bool $write): bool {
+		// The read-only mask on mounts doesn't cover favorites or group folder ACLs
+		if ($write && $this->lockdownManager->hasScope(FilesTokenScopes::FILES_READ) && !$this->lockdownManager->hasScope(FilesTokenScopes::FILES_WRITE)) {
+			return false;
+		}
+
 		$app = in_array($name, self::FILES_COLLECTIONS, true) ? 'files' : $this->pluginManager?->getCollectionApp($name);
 		return $app !== null
 			&& ($this->lockdownManager->hasScope($app) || $this->lockdownManager->hasScope($app . ':dav:' . ($write ? 'write' : 'read')));

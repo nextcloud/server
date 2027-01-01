@@ -100,6 +100,24 @@ class TokenScopesTest extends TestCase {
 		);
 	}
 
+	public static function editorGrants(): array {
+		return [
+			'read-only files' => [[FilesTokenScopes::FILES_READ, 'text'], false],
+			'read-only files, office' => [[FilesTokenScopes::FILES_READ, 'richdocuments'], false],
+			'editable files' => [[FilesTokenScopes::FILES_READ, FilesTokenScopes::FILES_WRITE, 'text'], true],
+			'no files' => [['text'], true],
+		];
+	}
+
+	#[DataProvider('editorGrants')]
+	public function testEditorsNeedEditableFiles(array $scopes, bool $allowed): void {
+		if (!$allowed) {
+			$this->expectException(\InvalidArgumentException::class);
+		}
+		$blob = $this->tokenScopes->updateScope([IToken::SCOPE_FILESYSTEM => true], [TokenScopes::KEY => $scopes], ['richdocuments', 'text']);
+		$this->assertSame($scopes, $blob[TokenScopes::KEY]);
+	}
+
 	public function testStoredAppGrantSurvivesTheAppLeaving(): void {
 		$stored = [IToken::SCOPE_FILESYSTEM => false, TokenScopes::KEY => ['deck']];
 		$this->assertSame(

@@ -74,6 +74,7 @@ class TokenScopePluginTest extends TestCase {
 			'versions' => ['versions/user0/versions/1', 'PROPFIND', [...self::FILES, 'files_versions:dav:read'], true],
 			'groupfolders with files only' => ['groupfolders/user0', 'PROPFIND', self::FILES, false],
 			'groupfolders, whole app' => ['groupfolders/user0', 'PROPFIND', ['groupfolders'], true],
+			'groupfolders write with read-only files' => ['groupfolders/user0/Team', 'PROPPATCH', [...self::FILES_READ_ONLY, 'groupfolders'], false],
 			'app claiming the files collection' => ['files/user0/a.txt', 'GET', ['evil'], false],
 			'app claiming the calendars collection' => ['calendars/user0/personal', 'PROPFIND', ['evil'], false],
 			'another app\'s scope' => ['groupfolders/user0', 'PROPFIND', ['files_trashbin:dav:read'], false],
@@ -108,6 +109,7 @@ class TokenScopePluginTest extends TestCase {
 			'remote calendars' => ['remote-calendars/abc', 'PROPFIND', self::CALENDAR, false],
 			'app collection' => ['photos/user0/albums', 'PROPFIND', self::FILES, false],
 			'app collection with its scope' => ['photos/user0/albums', 'PROPFIND', ['photos:dav:read'], true],
+			'app collection write without files' => ['photos/user0/albums/a', 'MKCOL', ['photos'], true],
 			'unknown collection' => ['nope/user0', 'PROPFIND', ['nope'], false],
 		];
 	}

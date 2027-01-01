@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Files\Controller;
 
 use NCU\AppFramework\Http\Attribute\TokenScope;
+use OC\Lockdown\LockdownManager;
 use OCA\Files\BackgroundJob\TransferOwnership;
 use OCA\Files\Db\TransferOwnership as TransferOwnershipEntity;
 use OCA\Files\Db\TransferOwnershipMapper;
@@ -43,6 +44,7 @@ final class TransferOwnershipController extends OCSController {
 		private readonly IUserManager $userManager,
 		private readonly IRootFolder $rootFolder,
 		private readonly IEventDispatcher $eventDispatcher,
+		private readonly LockdownManager $lockdownManager,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -63,6 +65,11 @@ final class TransferOwnershipController extends OCSController {
 	// Not OCA\Files_Sharing\TokenScopes::SHARES_WRITE: files_sharing can be disabled, and its classes don't load then
 	#[TokenScope(scope: 'files_sharing:shares:write')]
 	public function transfer(IUser $user, string $recipient, string $path): DataResponse {
+		// The background job runs without the app password, so nothing there stops a read-only one
+		if (!$this->lockdownManager->hasScope(TokenScopes::FILES_WRITE)) {
+			return new DataResponse([], Http::STATUS_FORBIDDEN);
+		}
+
 		$recipientUser = $this->userManager->get($recipient);
 
 		if (!$recipientUser instanceof IUser) {
@@ -132,6 +139,10 @@ final class TransferOwnershipController extends OCSController {
 	#[NoAdminRequired]
 	#[TokenScope(scope: 'files_sharing:shares:write')]
 	public function accept(IUser $user, int $id): DataResponse {
+		if (!$this->lockdownManager->hasScope(TokenScopes::FILES_WRITE)) {
+			return new DataResponse([], Http::STATUS_FORBIDDEN);
+		}
+
 		try {
 			$transferOwnership = $this->mapper->getById($id);
 		} catch (DoesNotExistException) {

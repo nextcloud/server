@@ -23,6 +23,9 @@ class TokenScopes {
 	private const MAX_SCOPES = 100;
 	private const MAX_SCOPE_LENGTH = 64;
 
+	/** Their editors save without the app password, so the read-only mask never applies */
+	private const EDITORS = ['richdocuments', 'text'];
+
 	/**
 	 * @return list<string>|null null for full access, an empty list if the stored scopes are malformed
 	 */
@@ -106,6 +109,9 @@ class TokenScopes {
 		$davWrites = array_filter($files, static fn (string $scope) => str_ends_with($scope, ':dav:write'));
 		if ($davWrites !== [] && !in_array(FilesTokenScopes::FILES_WRITE, $files, true)) {
 			throw new \InvalidArgumentException('Files DAV write scopes require ' . FilesTokenScopes::FILES_WRITE);
+		}
+		if ($files !== [] && array_intersect(self::EDITORS, $scopes) !== [] && !in_array(FilesTokenScopes::FILES_WRITE, $files, true)) {
+			throw new \InvalidArgumentException('Apps that edit files require ' . FilesTokenScopes::FILES_WRITE);
 		}
 
 		$scopes = array_unique($scopes);
