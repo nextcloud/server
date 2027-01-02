@@ -34,6 +34,7 @@ class TestLexicon_E implements ILexicon {
 				Preset::CLUB, Preset::MEDIUM => 'club+medium',
 				default => 'none',
 			}, 'test key'),
+			new Entry('key4', ValueType::ARRAY, [], 'test key', false, IAppConfig::FLAG_SENSITIVE),
 		];
 	}
 
