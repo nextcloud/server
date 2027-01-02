@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\DAV\Tests\unit\Files;
 
+use OC\Files\Search\InvalidSearchQueryException;
 use OC\Files\Search\SearchBinaryOperator;
 use OC\Files\Search\SearchComparison;
 use OC\Files\Search\SearchQuery;
@@ -27,6 +28,7 @@ use OCP\Files\Search\ISearchQuery;
 use OCP\FilesMetadata\IFilesMetadataManager;
 use OCP\IUser;
 use OCP\Share\IManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Sabre\DAV\Exception\BadRequest;
 use SearchDAV\Backend\SearchPropertyDefinition;
@@ -427,7 +429,7 @@ class FileSearchBackendTest extends TestCase {
 	}
 	public function testSearchUnsupportedFileIdComparisonReturnsBadRequest(): void {
 		$this->tree->expects($this->any())->method('getNodeForPath')->willReturn($this->davFolder);
-		$this->searchFolder->expects($this->once())->method('search')->willThrowException(new \InvalidArgumentException('Unsupported comparison for field fileid: lt'));
+		$this->searchFolder->expects($this->once())->method('search')->willThrowException(new InvalidSearchQueryException('Unsupported comparison for field fileid: lt'));
 		try {
 			$this->search->search($this->getBasicQuery(Operator::OPERATION_LESS_THAN, '{http://owncloud.org/ns}fileid', 10000));
 			$this->fail('Expected BadRequest to be thrown');
@@ -437,11 +439,20 @@ class FileSearchBackendTest extends TestCase {
 		}
 	}
 
-	public function testSearchUnrelatedInvalidArgumentIsNotMasked(): void {
+	public static function unrelatedInvalidArgumentProvider(): array {
+		return [
+			['Unrelated internal error'],
+			['This operation is not supported by the storage backend'],
+			['Invalid argument: unrelated internal error'],
+		];
+	}
+
+	#[DataProvider('unrelatedInvalidArgumentProvider')]
+	public function testSearchUnrelatedInvalidArgumentIsNotMasked(string $message): void {
 		$this->tree->expects($this->any())->method('getNodeForPath')->willReturn($this->davFolder);
-		$this->searchFolder->expects($this->once())->method('search')->willThrowException(new \InvalidArgumentException('Unrelated internal error'));
+		$this->searchFolder->expects($this->once())->method('search')->willThrowException(new \InvalidArgumentException($message));
 		$this->expectException(\InvalidArgumentException::class);
-		$this->expectExceptionMessage('Unrelated internal error');
+		$this->expectExceptionMessage($message);
 		$this->search->search($this->getBasicQuery(Operator::OPERATION_EQUAL, '{DAV:}displayname', 'test'));
 	}
 

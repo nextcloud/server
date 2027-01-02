@@ -9,6 +9,7 @@
 namespace OC\Files\Node;
 
 use OC\Files\Cache\QuerySearchHelper;
+use OC\Files\Search\InvalidSearchQueryException;
 use OC\Files\Search\SearchBinaryOperator;
 use OC\Files\Search\SearchComparison;
 use OC\Files\Search\SearchOrder;
@@ -240,7 +241,7 @@ class Folder extends Node implements IFolder {
 
 		$limitToHome = $query->limitToHome();
 		if ($limitToHome && count(explode('/', $this->path)) !== 3) {
-			throw new \InvalidArgumentException('searching by owner is only allowed in the users home folder');
+			throw new InvalidSearchQueryException('searching by owner is only allowed in the users home folder');
 		}
 
 		/** @var QuerySearchHelper $searchHelper */

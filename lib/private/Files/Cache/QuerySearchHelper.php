@@ -8,6 +8,7 @@
 namespace OC\Files\Cache;
 
 use OC\Files\Cache\Wrapper\CacheJail;
+use OC\Files\Search\InvalidSearchQueryException;
 use OC\Files\Search\QueryOptimizer\QueryOptimizer;
 use OC\Files\Search\SearchBinaryOperator;
 use OC\Files\Search\SearchComparison;
@@ -221,7 +222,7 @@ class QuerySearchHelper {
 	protected function requireUser(ISearchQuery $searchQuery): IUser {
 		$user = $searchQuery->getUser();
 		if ($user === null) {
-			throw new \InvalidArgumentException('This search operation requires the user to be set in the query');
+			throw new InvalidSearchQueryException('This search operation requires the user to be set in the query');
 		}
 		return $user;
 	}
@@ -295,7 +296,7 @@ class QuerySearchHelper {
 				ISearchComparison::COMPARE_EQUAL,
 				ISearchComparison::COMPARE_IN,
 			], true)) {
-				throw new \InvalidArgumentException('Filtering mount name with ' . $searchOperator->getType() . ' is not supported');
+				throw new InvalidSearchQueryException('Filtering mount name with ' . $searchOperator->getType() . ' is not supported');
 			}
 
 			$query = $this->connection->getQueryBuilder();
