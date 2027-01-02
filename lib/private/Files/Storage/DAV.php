@@ -46,6 +46,7 @@ use Sabre\HTTP\ClientException;
 use Sabre\HTTP\ClientHttpException;
 use Sabre\HTTP\RequestInterface;
 use Sabre\HTTP\ResponseInterface as SabreResponseInterface;
+use Sabre\Xml\ParseException;
 
 /**
  * Sabre HTTP Client extended with Bearer-token authentication and transparent
@@ -801,6 +802,9 @@ class DAV extends Common {
 				}
 				$this->convertException($e, $path);
 				return false;
+			} catch (ParseException) {
+				// some servers answer PROPPATCH without a valid body, the mtime is not confirmed then
+				return false;
 			} catch (\Exception $e) {
 				$this->convertException($e, $path);
 				return false;
@@ -1182,8 +1186,8 @@ class DAV extends Common {
 		} elseif ($e instanceof ClientException) {
 			// connection timeout or refused, server could be temporarily down
 			throw new StorageNotAvailableException(get_class($e) . ': ' . $e->getMessage());
-		} elseif ($e instanceof \InvalidArgumentException) {
-			// parse error because the server returned HTML instead of XML,
+		} elseif ($e instanceof \InvalidArgumentException || $e instanceof ParseException) {
+			// parse error because the server returned HTML or nothing instead of XML,
 			// possibly temporarily down
 			throw new StorageNotAvailableException(get_class($e) . ': ' . $e->getMessage());
 		} elseif (($e instanceof StorageNotAvailableException) || ($e instanceof StorageInvalidException)) {

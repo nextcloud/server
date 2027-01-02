@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Test\Files\Storage;
 
 use OC\Files\Storage\DAV;
+use OCP\Files\StorageNotAvailableException;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
@@ -18,6 +19,8 @@ use OCP\ITempManager;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use Sabre\DAV\Client;
+use Sabre\HTTP\Response;
 use Test\TestCase;
 
 class DAVTest extends TestCase {
@@ -93,9 +96,55 @@ class DAVTest extends TestCase {
 		$source = Server::get(ITempManager::class)->getTemporaryFile();
 		$this->createStorage()->callUploadFile($source, 'file.txt');
 	}
+
+	private function createSabreClient(Response ...$responses): Client&MockObject {
+		$client = $this->getMockBuilder(Client::class)
+			->setConstructorArgs([['baseUri' => 'http://nas.local/']])
+			->onlyMethods(['send'])
+			->getMock();
+		$client->expects($this->exactly(count($responses)))
+			->method('send')
+			->willReturnOnConsecutiveCalls(...$responses);
+		return $client;
+	}
+
+	public static function unparsablePropfindBodyProvider(): array {
+		return [
+			'empty' => [''],
+			'HTML' => ['<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><p>Maintenance<br></body></html>'],
+			'XML without a multistatus' => ['<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Maintenance</p></body></html>'],
+		];
+	}
+
+	#[DataProvider(methodName: 'unparsablePropfindBodyProvider')]
+	public function testGetDirectoryContentThrowsOnUnparsableResponse(string $body): void {
+		$storage = $this->createStorage();
+		$storage->setSabreClient($this->createSabreClient(new Response(200, [], $body)));
+
+		$this->expectException(StorageNotAvailableException::class);
+		iterator_to_array($storage->getDirectoryContent('folder'));
+	}
+
+	public function testTouchReturnsFalseOnUnparsableProppatchResponse(): void {
+		$multistatus = '<d:multistatus xmlns:d="DAV:"><d:response><d:href>/file.txt</d:href><d:propstat>'
+			. '<d:prop><d:getcontentlength>3</d:getcontentlength></d:prop><d:status>HTTP/1.1 200 OK</d:status>'
+			. '</d:propstat></d:response></d:multistatus>';
+		$storage = $this->createStorage();
+		$storage->setSabreClient($this->createSabreClient(
+			new Response(207, [], $multistatus),
+			new Response(207, [], ''),
+		));
+
+		$this->assertFalse($storage->touch('file.txt', 1767225600));
+	}
 }
 
 class TestDAVStorage extends DAV {
+	public function setSabreClient(Client $client): void {
+		$this->client = $client;
+		$this->ready = true;
+	}
+
 	public function callUploadFile(string $path, string $target): void {
 		$this->uploadFile($path, $target);
 	}
