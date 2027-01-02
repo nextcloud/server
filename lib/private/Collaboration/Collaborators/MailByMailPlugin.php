@@ -10,7 +10,6 @@ declare(strict_types=1);
 namespace OC\Collaboration\Collaborators;
 
 use OC\KnownUser\KnownUserService;
-use OCP\Contacts\IManager;
 use OCP\Federation\ICloudIdManager;
 use OCP\IConfig;
 use OCP\IGroupManager;
@@ -25,7 +24,7 @@ use OCP\Share\IShare;
 class MailByMailPlugin extends MailPlugin {
 
 	public function __construct(
-		IManager $contactsManager,
+		ContactsSearch $contactsSearch,
 		ICloudIdManager $cloudIdManager,
 		IConfig $config,
 		IGroupManager $groupManager,
@@ -36,7 +35,7 @@ class MailByMailPlugin extends MailPlugin {
 		mixed $shareWithGroupOnlyExcludeGroupsList = [],
 	) {
 		parent::__construct(
-			$contactsManager,
+			$contactsSearch,
 			$cloudIdManager,
 			$config,
 			$groupManager,

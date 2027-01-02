@@ -11,7 +11,6 @@ use OC\KnownUser\KnownUserService;
 use OCP\Collaboration\Collaborators\ISearchPlugin;
 use OCP\Collaboration\Collaborators\ISearchResult;
 use OCP\Collaboration\Collaborators\SearchResultType;
-use OCP\Contacts\IManager;
 use OCP\Federation\ICloudId;
 use OCP\Federation\ICloudIdManager;
 use OCP\IConfig;
@@ -37,7 +36,7 @@ class MailPlugin implements ISearchPlugin {
 	protected bool $shareeEnumerationFullMatchEmail;
 
 	public function __construct(
-		private IManager $contactsManager,
+		private ContactsSearch $contactsSearch,
 		private ICloudIdManager $cloudIdManager,
 		private IConfig $config,
 		private IGroupManager $groupManager,
@@ -84,9 +83,9 @@ class MailPlugin implements ISearchPlugin {
 		};
 
 		// Search in contacts
-		$addressBookContacts = $this->contactsManager->search(
+		$addressBookContacts = $this->contactsSearch->search(
+			$searchResult,
 			$search,
-			['EMAIL', 'FN'],
 			[
 				// We request one more, so we can check if there are more results available
 				'limit' => $limit + 1,
