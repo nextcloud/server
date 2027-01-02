@@ -8,12 +8,16 @@
 
 namespace Test\Files\ObjectStore;
 
+use OC\Core\AppInfo\ConfigLexicon;
 use OC\Files\ObjectStore\StorageObjectStore;
 use OC\Files\Storage\Temporary;
 use OC\Files\Storage\Wrapper\Jail;
 use OC\Files\Storage\Wrapper\PermissionsMask;
 use OCP\Constants;
+use OCP\Files\FileInfo;
 use OCP\Files\ObjectStore\IObjectStore;
+use OCP\IAppConfig;
+use OCP\Server;
 use Test\Files\Storage\Storage;
 
 #[\PHPUnit\Framework\Attributes\Group('DB')]
@@ -25,6 +29,9 @@ class ObjectStoreStorageTest extends Storage {
 	 * @var IObjectStore
 	 */
 	private $objectStorage;
+
+	/** @var ObjectStoreStorageOverwrite[] */
+	private array $limitedStorages = [];
 
 	#[\Override]
 	protected function setUp(): void {
@@ -42,6 +49,10 @@ class ObjectStoreStorageTest extends Storage {
 			return;
 		}
 		$this->instance->getCache()->clear();
+		foreach ($this->limitedStorages as $storage) {
+			$storage->getCache()->clear();
+		}
+		Server::get(IAppConfig::class)->deleteKey('core', ConfigLexicon::OBJECTSTORE_HASHED_STORAGES);
 
 		parent::tearDown();
 	}
@@ -297,5 +308,79 @@ class ObjectStoreStorageTest extends Storage {
 
 		$this->assertTrue($this->instance->file_exists($filePath));
 		$this->assertEquals('sample content', $this->instance->file_get_contents($filePath));
+	}
+
+	private function createLimitedStorage(string $storageId, int $totalSizeLimit): ObjectStoreStorageOverwrite {
+		$storage = new ObjectStoreStorageOverwrite([
+			'objectstore' => $this->objectStorage,
+			'storageid' => $storageId,
+			'totalSizeLimit' => $totalSizeLimit,
+		]);
+		$this->limitedStorages[] = $storage;
+		return $storage;
+	}
+
+	private function setRootSize(ObjectStoreStorageOverwrite $storage, int $size): void {
+		$storage->getCache()->put('', ['size' => $size, 'mtime' => time(), 'mimetype' => 'httpd/unix-directory']);
+	}
+
+	private function getHashedStorages(): array {
+		return Server::get(IAppConfig::class)->getValueArray('core', ConfigLexicon::OBJECTSTORE_HASHED_STORAGES, lazy: true);
+	}
+
+	public function testFreeSpaceWithoutLimit(): void {
+		$storage = new ObjectStoreStorageOverwrite([
+			'objectstore' => $this->objectStorage,
+			'storageid' => str_repeat('a', 60),
+		]);
+
+		$this->assertEquals(FileInfo::SPACE_UNLIMITED, $storage->free_space(''));
+		$this->assertSame([], $this->getHashedStorages());
+	}
+
+	public function testFreeSpaceCountsStorageWithHashedId(): void {
+		$storage = $this->createLimitedStorage(str_repeat('a', 60), 10 ** 12);
+		$freeSpace = $storage->free_space('');
+
+		$this->setRootSize($storage, 1000);
+
+		$this->assertEquals($freeSpace - 1000, $storage->free_space(''));
+	}
+
+	public function testHashedStorageIdIsRegisteredOnce(): void {
+		$storage = $this->createLimitedStorage(str_repeat('a', 60), 10 ** 12);
+		$this->createLimitedStorage(str_repeat('a', 60), 10 ** 12);
+
+		$this->assertSame([md5($storage->getId())], $this->getHashedStorages());
+	}
+
+	public function testFreeSpaceIgnoresHashedIdOfDeletedStorage(): void {
+		$deletedStorageId = md5('object::store:deleted');
+		Server::get(IAppConfig::class)->setValueArray('core', ConfigLexicon::OBJECTSTORE_HASHED_STORAGES, [$deletedStorageId], lazy: true);
+		$storage = $this->createLimitedStorage(str_repeat('a', 60), 10 ** 12);
+		$freeSpace = $storage->free_space('');
+
+		$this->setRootSize($storage, 1000);
+
+		$this->assertEquals($freeSpace - 1000, $storage->free_space(''));
+		$this->assertSame([$deletedStorageId, md5($storage->getId())], $this->getHashedStorages());
+	}
+
+	public function testFreeSpaceCountsStorageWithShortId(): void {
+		$storage = $this->createLimitedStorage('short', 10 ** 12);
+		$freeSpace = $storage->free_space('');
+
+		$this->setRootSize($storage, 1000);
+
+		$this->assertEquals($freeSpace - 1000, $storage->free_space(''));
+		$this->assertSame([], $this->getHashedStorages());
+	}
+
+	public function testFreeSpaceIsZeroWhenLimitExceeded(): void {
+		$storage = $this->createLimitedStorage('short', 1);
+
+		$this->setRootSize($storage, 1000);
+
+		$this->assertEquals(0, $storage->free_space(''));
 	}
 }
