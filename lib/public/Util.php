@@ -13,10 +13,15 @@ namespace OCP;
 use bantu\IniGetWrapper\IniGetWrapper;
 use OC\AppScriptDependency;
 use OC\AppScriptSort;
+use OC\DB\Connection;
+use OC\DB\MigrationService;
 use OC\Security\CSRF\CsrfTokenManager;
+use OC\SystemConfig;
+use OCP\App\IAppManager;
 use OCP\L10N\IFactory;
 use OCP\Mail\IEmailValidator;
 use Psr\Container\ContainerExceptionInterface;
+use Psr\Log\LoggerInterface;
 
 /**
  * This class provides different helper functions to make the life of a developer easier
@@ -613,9 +618,89 @@ class Util {
 	 */
 	public static function needUpgrade() {
 		if (self::$needUpgradeCache === null) {
-			self::$needUpgradeCache = \OC_Util::needUpgrade(Server::get(\OC\SystemConfig::class));
+			self::$needUpgradeCache = self::needUpgradeCheck();
 		}
 		return self::$needUpgradeCache;
+	}
+
+	private static function needUpgradeCheck(): bool {
+		$config = Server::get(SystemConfig::class);
+		if (!$config->getValue('installed', false)) {
+			// not installed (nothing to do)
+			return false;
+		}
+
+		$installedVersion = (string)$config->getValue('version', '0.0.0');
+		$serverVersion = new ServerVersion();
+		$codeVersion = implode('.', $serverVersion->getVersion());
+
+		if (version_compare($codeVersion, $installedVersion, '=')) {
+			return self::checkAppUpgradeNeeded();
+		}
+
+		$installedMajorMinor = self::extractMajorMinor($installedVersion);
+		$codeMajorMinor = self::extractMajorMinor($codeVersion);
+
+		// Downgrade attempt
+		if (version_compare($codeVersion, $installedVersion, '<')) {
+			// allow downgrade only in debug and when major.minor match
+			if ($config->getValue('debug', false)) {
+				if ($installedMajorMinor === $codeMajorMinor) {
+					return true;
+				}
+			}
+
+			// disallow downgrade (not in debug mode or major.minor mismatch)
+			/** @var \Psr\Log\LoggerInterface $logger */
+			$logger = Server::get(LoggerInterface::class);
+			$logger->error('Detected downgrade attempt from installed {installed} to code {code}', [
+				'installed' => $installedVersion,
+				'code' => $codeVersion,
+				'app' => 'core',
+			]);
+			throw new HintException(sprintf(
+				'Downgrading Nextcloud from %s to %s is not supported and may corrupt your instance (database and data directory). '
+				. 'Restore a full backup (code, database, and data directory) taken before the change, '
+				. 'or restore the previous codebase so that it matches the installed version (version %s).',
+				$installedVersion,
+				$codeVersion,
+				$installedVersion,
+			));
+		}
+
+		// Upgrade
+		if ($installedMajorMinor !== $codeMajorMinor) {
+			// Major and/or minor version changed
+			return true;
+		}
+
+		// Only patch version was upgraded
+		// Check is there is some migrations to play
+		$migrations = new MigrationService('core', Server::get(Connection::class));
+		$newMigrations = array_diff($migrations->getAvailableVersions(), $migrations->getMigratedVersions());
+		return count($newMigrations) === 0 ? self::checkAppUpgradeNeeded() : true;
+	}
+
+	private static function checkAppUpgradeNeeded(): bool {
+		$appManager = Server::get(IAppManager::class);
+		$apps = $appManager->getEnabledApps();
+		foreach ($apps as $app) {
+			if ($appManager->isUpgradeRequired($app)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Helper to return "major.minor" for a version string
+	 */
+	private static function extractMajorMinor(string $version): string {
+		$parts = explode('.', $version, 3);
+		// we could sanity check/guard/fallback this more but there's only so much we can do...
+		$major = $parts[0];
+		$minor = $parts[1];
+		return $major . '.' . $minor;
 	}
 
 	/**

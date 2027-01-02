@@ -11,7 +11,6 @@ use OC\Files\SetupManager;
 use OC\Files\Template\TemplateManager;
 use OC\Setup;
 use OC\SystemConfig;
-use OCP\App\IAppManager;
 use OCP\Files\Folder;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
@@ -586,65 +585,6 @@ class OC_Util {
 	 * @see \OCP\Util::needUpgrade
 	 */
 	public static function needUpgrade(SystemConfig $config): bool {
-		if (!$config->getValue('installed', false)) {
-			// not installed (nothing to do)
-			return false;
-		}
-
-		$installedVersion = (string)$config->getValue('version', '0.0.0');
-		$codeVersion = implode('.', Util::getVersion());
-
-		// codebase newer: upgrade needed
-		if (version_compare($codeVersion, $installedVersion, '>')) {
-			// upgrade needed
-			return true;
-		}
-
-		// codebase older: downgrade attempt
-		if (version_compare($codeVersion, $installedVersion, '<')) {
-			// allow downgrade only in debug and when major.minor match
-			if ($config->getValue('debug', false)) {
-				$installedMajorMinor = self::getMajorMinor($installedVersion);
-				$codeMajorMinor = self::getMajorMinor($codeVersion);
-				if ($installedMajorMinor === $codeMajorMinor) {
-					return true;
-				}
-			}
-
-			// disallow downgrade (not in debug mode or major.minor mismatch)
-			/** @var \Psr\Log\LoggerInterface $logger */
-			$logger = Server::get(LoggerInterface::class);
-			$logger->error(
-				'Detected downgrade attempt from installed {installed} to code {code}',
-				[ 'installed' => $installedVersion, 'code' => $codeVersion, 'app' => 'core', ]
-			);
-			throw new HintException(sprintf(
-				'Downgrading Nextcloud from %s to %s is not supported and may corrupt your instance (database and data directory). '
-				. 'Restore a full backup (code, database, and data directory) taken before the change, '
-				. 'or restore the previous codebase so that it matches the installed version (version %s).',
-				$installedVersion, $codeVersion, $installedVersion
-			));
-		}
-
-		// versions are equal: check whether any enabled apps need upgrading
-		$appManager = Server::get(IAppManager::class);
-		$apps = $appManager->getEnabledApps();
-		foreach ($apps as $app) {
-			if ($appManager->isUpgradeRequired($app)) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	/**
-	 * Helper to return "major.minor" for a version string
-	 */
-	private static function getMajorMinor(string $version): string {
-		$parts = explode('.', $version, 3);
-		// we could sanity check/guard/fallback this more but there's only so much we can do...
-		$major = $parts[0];
-		$minor = $parts[1];
-		return $major . '.' . $minor;
+		return Util::needUpgrade();
 	}
 }
