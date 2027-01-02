@@ -10,10 +10,12 @@ namespace Test\Repair;
 
 use OC\DB\ConnectionAdapter;
 use OC\Repair\Collation;
+use OC\User\Directory\DirectoryEntryRepository;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\Migration\IOutput;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -33,6 +35,7 @@ class TestCollationRepair extends Collation {
  *
  * @see \OC\Repair\RepairMimeTypes
  */
+#[Group('DB')]
 class RepairCollationTest extends TestCase {
 
 	private TestCollationRepair $repair;
@@ -82,5 +85,23 @@ class RepairCollationTest extends TestCase {
 
 		$tables = $this->repair->getAllNonUTF8BinTables($this->connection);
 		$this->assertCount(0, $tables);
+	}
+
+	public function testKeepsUserDirectoryDisplayNameCollation(): void {
+		$table = $this->config->getSystemValueString('dbtableprefix', 'oc_') . 'user_directory';
+		// A single column off the binary collation makes the repair convert the whole table
+		$this->connection->executeStatement("ALTER TABLE `$table` MODIFY `home` VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL");
+
+		$this->repair->run($this->createMock(IOutput::class));
+
+		$result = $this->connection->executeQuery(
+			'SELECT COLUMN_NAME, COLLATION_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME IN (?, ?) ORDER BY COLUMN_NAME',
+			[$this->config->getSystemValueString('dbname'), $table, 'display_name', 'home'],
+		);
+		$collations = array_column($result->fetchAllNumeric(), 1, 0);
+		$result->closeCursor();
+		$this->assertSame(DirectoryEntryRepository::getDisplayNameCollation($this->connection), $collations['display_name']);
+		$this->assertStringEndsWith('_bin', $collations['home']);
+		$this->assertNotContains($table, $this->repair->getAllNonUTF8BinTables($this->connection));
 	}
 }

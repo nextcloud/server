@@ -9,6 +9,7 @@
 namespace OC;
 
 use bantu\IniGetWrapper\IniGetWrapper;
+use NCU\User\Directory\IUserDirectory;
 use OC\Accounts\AccountManager;
 use OC\Activity\EventMerger;
 use OC\App\AppManager;
@@ -159,6 +160,7 @@ use OC\Template\JSCombiner;
 use OC\Template\LoadViewerListener;
 use OC\Translation\TranslationManager;
 use OC\User\AvailabilityCoordinator;
+use OC\User\Directory\UserDirectory;
 use OC\User\DisplayNameCache;
 use OC\User\Listeners\UserChangedListener;
 use OC\User\Listeners\UserLoggedInWithCookieListener;
@@ -440,6 +442,7 @@ class Server extends ServerContainer {
 		$this->registerDeprecatedAlias(Folder::class, IUserFolder::class);
 
 		$this->registerAlias(IUserManager::class, \OC\User\Manager::class);
+		$this->registerAlias(IUserDirectory::class, UserDirectory::class);
 
 		$this->registerService(DisplayNameCache::class, static function (ContainerInterface $c) {
 			return $c->get(\OC\User\Manager::class)->getDisplayNameCache();
