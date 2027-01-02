@@ -37,7 +37,6 @@ class GuzzlePromiseAdapter implements IPromise {
 	 * @param ?callable(IResponse): void $onFulfilled Invoked when the promise fulfills. Gets an \OCP\Http\Client\IResponse passed in as argument
 	 * @param ?callable(Exception): void $onRejected Invoked when the promise is rejected. Gets an \Exception passed in as argument
 	 *
-	 * @return IPromise
 	 * @since 28.0.0
 	 */
 	#[\Override]
@@ -113,8 +112,6 @@ class GuzzlePromiseAdapter implements IPromise {
 	 * If the promise cannot be waited on, then the promise will be rejected.
 	 *
 	 * @param bool $unwrap
-	 *
-	 * @return mixed
 	 *
 	 * @throws LogicException if the promise has no wait function or if the
 	 *                        promise does not settle after waiting.

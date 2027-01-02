@@ -385,9 +385,6 @@ class AppManager implements IAppManager {
 		return [];
 	}
 
-	/**
-	 * @return array
-	 */
 	public function getAutoDisabledApps(): array {
 		return $this->autoDisabledApps;
 	}

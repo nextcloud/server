@@ -34,7 +34,6 @@ class CrossShardMoveHelper {
 	 * @param int $targetShardKey
 	 * @param string $primaryColumn
 	 * @param int[] $primaryKeys
-	 * @return void
 	 */
 	public function moveCrossShards(ShardDefinition $shardDefinition, string $table, string $shardColumn, int $sourceShardKey, int $targetShardKey, string $primaryColumn, array $primaryKeys): void {
 		$sourceShard = $shardDefinition->getShardForKey($sourceShardKey);
@@ -102,7 +101,6 @@ class CrossShardMoveHelper {
 	 * @param IDBConnection $connection
 	 * @param string $table
 	 * @param array[] $items
-	 * @return void
 	 */
 	public function saveItems(IDBConnection $connection, string $table, array $items): void {
 		if (count($items) === 0) {
@@ -131,7 +129,6 @@ class CrossShardMoveHelper {
 	 * @param string $table
 	 * @param string $primaryColumn
 	 * @param int[] $primaryKeys
-	 * @return void
 	 */
 	public function updateItems(IDBConnection $connection, string $table, string $shardColumn, int $targetShardKey, string $primaryColumn, array $primaryKeys): void {
 		$query = $connection->getQueryBuilder();
@@ -146,7 +143,6 @@ class CrossShardMoveHelper {
 	 * @param string $table
 	 * @param string $primaryColumn
 	 * @param int[] $primaryKeys
-	 * @return void
 	 */
 	public function deleteItems(IDBConnection $connection, string $table, string $primaryColumn, array $primaryKeys): void {
 		$query = $connection->getQueryBuilder();

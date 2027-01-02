@@ -143,7 +143,6 @@ class L10N implements IL10N {
 	 * Returns an associative array with all translations
 	 *
 	 * Called by \OC_L10N_String
-	 * @return array
 	 */
 	public function getTranslations(): array {
 		return $this->translations;
@@ -151,7 +150,6 @@ class L10N implements IL10N {
 
 	/**
 	 * @internal
-	 * @return IdentityTranslator
 	 */
 	public function getIdentityTranslator(): IdentityTranslator {
 		if (\is_null($this->identityTranslator)) {
@@ -169,7 +167,6 @@ class L10N implements IL10N {
 
 	/**
 	 * @param string $translationFile
-	 * @return bool
 	 */
 	protected function load(string $translationFile): bool {
 		$json = json_decode(file_get_contents($translationFile), true);

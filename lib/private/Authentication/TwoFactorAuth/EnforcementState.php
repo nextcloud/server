@@ -26,9 +26,6 @@ class EnforcementState implements JsonSerializable {
 	) {
 	}
 
-	/**
-	 * @return bool
-	 */
 	public function isEnforced(): bool {
 		return $this->enforced;
 	}

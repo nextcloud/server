@@ -22,7 +22,6 @@ interface IBackend {
 	 * @param int $maxAgeTimestamp
 	 * @param ?string $action Optional action to further limit attempts
 	 * @param ?array $metadata Optional metadata stored to further limit attempts (Only considered when $action is set)
-	 * @return int
 	 * @since 28.0.0
 	 */
 	public function getAttempts(

@@ -188,7 +188,6 @@ class UserConfig implements IUserConfig {
 	 * @param string $key config key
 	 * @param bool|null $lazy TRUE to search within lazy loaded config, NULL to search within all config
 	 *
-	 * @return bool
 	 * @throws UnknownKeyException if config key is not known
 	 * @since 31.0.0
 	 */
@@ -215,7 +214,6 @@ class UserConfig implements IUserConfig {
 	 * @param string $key config key
 	 * @param bool|null $lazy TRUE to search within lazy loaded config, NULL to search within all config
 	 *
-	 * @return bool
 	 * @throws UnknownKeyException if config key is not known
 	 * @since 31.0.0
 	 */
@@ -772,7 +770,6 @@ class UserConfig implements IUserConfig {
 	 * @param bool $lazy search within lazy loaded config
 	 * @param ValueType $type value type
 	 *
-	 * @return string
 	 * @throws TypeConflictException if type from database is not VALUE_MIXED and different from the requested one
 	 */
 	private function getTypedValue(
@@ -1457,7 +1454,6 @@ class UserConfig implements IUserConfig {
 	 * @param string $key
 	 * @param bool $indexed
 	 *
-	 * @return bool
 	 * @throws DBException
 	 * @throws IncorrectTypeException
 	 * @throws UnknownKeyException
@@ -1623,7 +1619,6 @@ class UserConfig implements IUserConfig {
 	 * @param string $app id of the app
 	 * @param string $key config key
 	 *
-	 * @return array
 	 * @throws UnknownKeyException if config key is not known in database
 	 * @since 31.0.0
 	 */
@@ -1782,7 +1777,6 @@ class UserConfig implements IUserConfig {
 	 * For debug purpose.
 	 * Returns the cached data.
 	 *
-	 * @return array
 	 * @since 31.0.0
 	 * @internal
 	 */
@@ -1901,8 +1895,6 @@ class UserConfig implements IUserConfig {
 	 *
 	 * @param string $userId
 	 * @param bool $lazy
-	 *
-	 * @return bool
 	 */
 	private function isLoaded(string $userId, ?bool $lazy): bool {
 		if ($lazy === null) {
@@ -1946,8 +1938,6 @@ class UserConfig implements IUserConfig {
 	 *
 	 * @param string $value
 	 * @param ValueType $type
-	 *
-	 * @return string|int|float|bool|array
 	 */
 	private function convertTypedValue(string $value, ValueType $type): string|int|float|bool|array {
 		switch ($type) {

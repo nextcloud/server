@@ -635,7 +635,6 @@ class Manager implements ICommentsManager {
 	 * @param \DateTime $notOlderThan optional, timestamp of the oldest comments
 	 *                                that may be returned
 	 * @param string $verb Limit the verb of the comment - Added in 14.0.0
-	 * @return Int
 	 * @since 9.0.0
 	 */
 	#[\Override]
@@ -727,7 +726,6 @@ class Manager implements ICommentsManager {
 	 * @param string $objectId
 	 * @param int $lastRead
 	 * @param string $verb
-	 * @return int
 	 * @since 21.0.0
 	 */
 	#[\Override]
@@ -744,7 +742,6 @@ class Manager implements ICommentsManager {
 	 * @param string $objectId
 	 * @param int $lastRead
 	 * @param string[] $verbs
-	 * @return int
 	 * @since 24.0.0
 	 */
 	#[\Override]
@@ -772,7 +769,6 @@ class Manager implements ICommentsManager {
 	 * @param string $objectId
 	 * @param \DateTime $beforeDate
 	 * @param string $verb
-	 * @return int
 	 * @since 21.0.0
 	 */
 	#[\Override]
@@ -954,7 +950,6 @@ class Manager implements ICommentsManager {
 	 * @param string $actorType
 	 * @param string $actorId
 	 * @param string $reaction
-	 * @return IComment
 	 * @throws NotFoundException
 	 * @throws PreConditionNotMetException
 	 * @since 24.0.0
@@ -1046,7 +1041,6 @@ class Manager implements ICommentsManager {
 	/**
 	 * Support reactions
 	 *
-	 * @return bool
 	 * @since 24.0.0
 	 */
 	#[\Override]
@@ -1148,7 +1142,6 @@ class Manager implements ICommentsManager {
 	 * inserts the provided comment in the database
 	 *
 	 * @param IComment $comment
-	 * @return bool
 	 */
 	protected function insert(IComment $comment): bool {
 		$qb = $this->dbConn->getQueryBuilder();
@@ -1262,7 +1255,6 @@ class Manager implements ICommentsManager {
 	 * updates a Comment data row
 	 *
 	 * @param IComment $comment
-	 * @return bool
 	 * @throws NotFoundException
 	 */
 	protected function update(IComment $comment): bool {

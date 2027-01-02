@@ -35,8 +35,6 @@ interface ISearchResult {
 	 * @see ISearchRequest
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return ISearchRequest
 	 */
 	public function getRequest(): ISearchRequest;
 
@@ -44,8 +42,6 @@ interface ISearchResult {
 	 * Get the targeted Content Provider.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return IFullTextSearchProvider
 	 */
 	public function getProvider(): IFullTextSearchProvider;
 
@@ -55,8 +51,6 @@ interface ISearchResult {
 	 * @since 15.0.0
 	 *
 	 * @param IIndexDocument $document
-	 *
-	 * @return ISearchResult
 	 */
 	public function addDocument(IIndexDocument $document): ISearchResult;
 
@@ -75,8 +69,6 @@ interface ISearchResult {
 	 * @since 15.0.0
 	 *
 	 * @param IIndexDocument[] $documents
-	 *
-	 * @return ISearchResult
 	 */
 	public function setDocuments(array $documents): ISearchResult;
 
@@ -88,8 +80,6 @@ interface ISearchResult {
 	 * @param string $category
 	 * @param string $value
 	 * @param int $count
-	 *
-	 * @return ISearchResult
 	 */
 	public function addAggregation(string $category, string $value, int $count): ISearchResult;
 
@@ -99,8 +89,6 @@ interface ISearchResult {
 	 * @since 15.0.0
 	 *
 	 * @param string $category
-	 *
-	 * @return array
 	 */
 	public function getAggregations(string $category): array;
 
@@ -110,8 +98,6 @@ interface ISearchResult {
 	 * @since 15.0.0
 	 *
 	 * @param string $result
-	 *
-	 * @return ISearchResult
 	 */
 	public function setRawResult(string $result): ISearchResult;
 
@@ -122,8 +108,6 @@ interface ISearchResult {
 	 * @since 15.0.0
 	 *
 	 * @param int $total
-	 *
-	 * @return ISearchResult
 	 */
 	public function setTotal(int $total): ISearchResult;
 
@@ -133,8 +117,6 @@ interface ISearchResult {
 	 * @since 15.0.0
 	 *
 	 * @param int $score
-	 *
-	 * @return ISearchResult
 	 */
 	public function setMaxScore(int $score): ISearchResult;
 
@@ -144,8 +126,6 @@ interface ISearchResult {
 	 * @since 15.0.0
 	 *
 	 * @param int $time
-	 *
-	 * @return ISearchResult
 	 */
 	public function setTime(int $time): ISearchResult;
 
@@ -155,8 +135,6 @@ interface ISearchResult {
 	 * @since 15.0.0
 	 *
 	 * @param bool $timedOut
-	 *
-	 * @return ISearchResult
 	 */
 	public function setTimedOut(bool $timedOut): ISearchResult;
 }

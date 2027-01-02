@@ -115,8 +115,6 @@ class CacheQueryBuilder extends ExtendedQueryBuilder {
 
 	/**
 	 * join metadata to current query builder and returns an helper
-	 *
-	 * @return IMetadataQuery
 	 */
 	public function selectMetadata(): IMetadataQuery {
 		$metadataQuery = $this->filesMetadataManager->getMetadataQuery($this, $this->alias, 'fileid');

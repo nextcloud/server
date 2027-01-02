@@ -30,7 +30,6 @@ class FileAccessHelper {
 	 * Wrapper around file_exists($filename)
 	 *
 	 * @param string $filename
-	 * @return bool
 	 */
 	public function file_exists(string $filename): bool {
 		return file_exists($filename);
@@ -41,7 +40,6 @@ class FileAccessHelper {
 	 *
 	 * @param string $filename
 	 * @param string $data
-	 * @return int
 	 * @throws \Exception
 	 */
 	public function file_put_contents(string $filename, string $data): int {
@@ -54,7 +52,6 @@ class FileAccessHelper {
 
 	/**
 	 * @param string $path
-	 * @return bool
 	 */
 	public function is_writable(string $path): bool {
 		return is_writable($path);

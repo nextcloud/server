@@ -30,8 +30,6 @@ interface ISearchRequest {
 	 * Get the maximum number of results to be returns by the Search Platform.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return int
 	 */
 	public function getSize(): int;
 
@@ -40,8 +38,6 @@ interface ISearchRequest {
 	 * Used by pagination.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return int
 	 */
 	public function getPage(): int;
 
@@ -49,8 +45,6 @@ interface ISearchRequest {
 	 * Get the author of the request.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	public function getAuthor(): string;
 
@@ -58,8 +52,6 @@ interface ISearchRequest {
 	 * Get the searched string.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	public function getSearch(): string;
 
@@ -69,8 +61,6 @@ interface ISearchRequest {
 	 * @param string $search
 	 *
 	 * @since 17.0.0
-	 *
-	 * @return ISearchRequest
 	 */
 	public function setSearch(string $search): ISearchRequest;
 
@@ -80,8 +70,6 @@ interface ISearchRequest {
 	 * @since 17.0.0
 	 *
 	 * @param string $search
-	 *
-	 * @return ISearchRequest
 	 */
 	public function addSearch(string $search): ISearchRequest;
 
@@ -92,8 +80,6 @@ interface ISearchRequest {
 	 *
 	 * @param string $option
 	 * @param string $default
-	 *
-	 * @return string
 	 */
 	public function getOption(string $option, string $default = ''): string;
 
@@ -104,8 +90,6 @@ interface ISearchRequest {
 	 *
 	 * @param string $option
 	 * @param array $default
-	 *
-	 * @return array
 	 */
 	public function getOptionArray(string $option, array $default = []): array;
 
@@ -115,8 +99,6 @@ interface ISearchRequest {
 	 * @since 15.0.0
 	 *
 	 * @param string $part
-	 *
-	 * @return ISearchRequest
 	 */
 	public function addPart(string $part): ISearchRequest;
 
@@ -126,8 +108,6 @@ interface ISearchRequest {
 	 * @since 15.0.0
 	 *
 	 * @param array $parts
-	 *
-	 * @return ISearchRequest
 	 */
 	public function setParts(array $parts): ISearchRequest;
 
@@ -135,8 +115,6 @@ interface ISearchRequest {
 	 * Get the parts the search is limited to.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return array
 	 */
 	public function getParts(): array;
 
@@ -146,8 +124,6 @@ interface ISearchRequest {
 	 * @since 15.0.0
 	 *
 	 * @param string $tag
-	 *
-	 * @return ISearchRequest
 	 */
 	public function addMetaTag(string $tag): ISearchRequest;
 
@@ -155,8 +131,6 @@ interface ISearchRequest {
 	 * Get the meta tags the search is limited to.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return array
 	 */
 	public function getMetaTags(): array;
 
@@ -166,8 +140,6 @@ interface ISearchRequest {
 	 * @since 15.0.0
 	 *
 	 * @param array $tags
-	 *
-	 * @return ISearchRequest
 	 */
 	public function setMetaTags(array $tags): ISearchRequest;
 
@@ -178,8 +150,6 @@ interface ISearchRequest {
 	 *
 	 * @param string $source
 	 * @param string $tag
-	 *
-	 * @return ISearchRequest
 	 */
 	public function addSubTag(string $source, string $tag): ISearchRequest;
 
@@ -189,8 +159,6 @@ interface ISearchRequest {
 	 * @since 15.0.0
 	 *
 	 * @param bool $formatted
-	 *
-	 * @return array
 	 */
 	public function getSubTags(bool $formatted): array;
 
@@ -200,8 +168,6 @@ interface ISearchRequest {
 	 * @since 15.0.0
 	 *
 	 * @param array $tags
-	 *
-	 * @return ISearchRequest
 	 */
 	public function setSubTags(array $tags): ISearchRequest;
 
@@ -211,8 +177,6 @@ interface ISearchRequest {
 	 * @since 15.0.0
 	 *
 	 * @param string $field
-	 *
-	 * @return ISearchRequest
 	 */
 	public function addLimitField(string $field): ISearchRequest;
 
@@ -220,8 +184,6 @@ interface ISearchRequest {
 	 * Get the fields the search is limited to.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return array
 	 */
 	public function getLimitFields(): array;
 
@@ -232,8 +194,6 @@ interface ISearchRequest {
 	 * @since 15.0.0
 	 *
 	 * @param string $field
-	 *
-	 * @return ISearchRequest
 	 */
 	public function addWildcardField(string $field): ISearchRequest;
 
@@ -241,8 +201,6 @@ interface ISearchRequest {
 	 * Get the limit to field of the mapping.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return array
 	 */
 	public function getWildcardFields(): array;
 
@@ -252,8 +210,6 @@ interface ISearchRequest {
 	 * @since 15.0.0
 	 *
 	 * @param array $filters
-	 *
-	 * @return ISearchRequest
 	 */
 	public function addRegexFilters(array $filters): ISearchRequest;
 
@@ -261,8 +217,6 @@ interface ISearchRequest {
 	 * Get the regex filters the search is limit to.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return array
 	 */
 	public function getRegexFilters(): array;
 
@@ -272,8 +226,6 @@ interface ISearchRequest {
 	 * @since 15.0.0
 	 *
 	 * @param array $filter
-	 *
-	 * @return ISearchRequest
 	 */
 	public function addWildcardFilter(array $filter): ISearchRequest;
 
@@ -281,8 +233,6 @@ interface ISearchRequest {
 	 * Get the wildcard filters the search is limit to.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return array
 	 */
 	public function getWildcardFilters(): array;
 
@@ -292,8 +242,6 @@ interface ISearchRequest {
 	 * @since 15.0.0
 	 *
 	 * @param string $field
-	 *
-	 * @return ISearchRequest
 	 */
 	public function addField(string $field): ISearchRequest;
 
@@ -301,8 +249,6 @@ interface ISearchRequest {
 	 * Get the list of extra field to search into.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return array
 	 */
 	public function getFields(): array;
 
@@ -311,7 +257,6 @@ interface ISearchRequest {
 	 *
 	 * @param ISearchRequestSimpleQuery $query
 	 *
-	 * @return ISearchRequest
 	 * @since 17.0.0
 	 */
 	public function addSimpleQuery(ISearchRequestSimpleQuery $query): ISearchRequest;

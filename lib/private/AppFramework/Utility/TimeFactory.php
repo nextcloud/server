@@ -38,7 +38,6 @@ class TimeFactory implements ITimeFactory {
 	/**
 	 * @param string $time
 	 * @param \DateTimeZone $timezone
-	 * @return \DateTime
 	 * @since 15.0.0
 	 * @deprecated 26.0.0 {@see ITimeFactory::now()}
 	 */

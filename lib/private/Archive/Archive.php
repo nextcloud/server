@@ -43,7 +43,6 @@ abstract class Archive {
 	/**
 	 * get the files in a folder
 	 * @param string $path
-	 * @return array
 	 */
 	abstract public function getFolder(string $path): array;
 

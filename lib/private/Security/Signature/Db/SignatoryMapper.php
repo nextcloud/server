@@ -62,7 +62,6 @@ class SignatoryMapper extends QBMapper {
 	/**
 	 * @param string $keyId
 	 *
-	 * @return int
 	 * @throws Exception
 	 */
 	public function deleteByKeyId(string $keyId): int {
@@ -75,8 +74,6 @@ class SignatoryMapper extends QBMapper {
 
 	/**
 	 * @param Signatory $signatory
-	 *
-	 * @return int
 	 */
 	public function updateMetadata(Signatory $signatory): int {
 		$qb = $this->db->getQueryBuilder();
@@ -105,8 +102,6 @@ class SignatoryMapper extends QBMapper {
 	 * returns a hash version for keyId for better index in the database
 	 *
 	 * @param string $keyId
-	 *
-	 * @return string
 	 */
 	private function hashKeyId(string $keyId): string {
 		return hash('sha256', $keyId);

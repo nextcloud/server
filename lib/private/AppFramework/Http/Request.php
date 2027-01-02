@@ -160,7 +160,6 @@ class Request implements \ArrayAccess, \Countable, IRequest {
 	 * ArrayAccess operates on the merged parameter set.
 	 *
 	 * @param string $offset Parameter name
-	 * @return bool
 	 */
 	#[\Override]
 	public function offsetExists($offset): bool {

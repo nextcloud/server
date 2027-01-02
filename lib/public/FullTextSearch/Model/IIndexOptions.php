@@ -27,8 +27,6 @@ interface IIndexOptions {
 	 *
 	 * @param string $option
 	 * @param string $default
-	 *
-	 * @return string
 	 */
 	public function getOption(string $option, string $default = ''): string;
 
@@ -39,8 +37,6 @@ interface IIndexOptions {
 	 *
 	 * @param string $option
 	 * @param array $default
-	 *
-	 * @return array
 	 */
 	public function getOptionArray(string $option, array $default = []): array;
 
@@ -51,8 +47,6 @@ interface IIndexOptions {
 	 *
 	 * @param string $option
 	 * @param bool $default
-	 *
-	 * @return bool
 	 */
 	public function getOptionBool(string $option, bool $default): bool;
 }

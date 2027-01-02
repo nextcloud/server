@@ -59,7 +59,6 @@ class SqliteExpressionBuilder extends ExpressionBuilder {
 	 *
 	 * @param string $column
 	 * @param mixed $type One of IQueryBuilder::PARAM_*
-	 * @return IQueryFunction
 	 */
 	#[\Override]
 	public function castColumn($column, $type): IQueryFunction {

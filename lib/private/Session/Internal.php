@@ -102,7 +102,6 @@ class Internal extends Session {
 
 	/**
 	 * @param string $key
-	 * @return bool
 	 */
 	#[\Override]
 	public function exists(string $key): bool {
@@ -169,7 +168,6 @@ class Internal extends Session {
 	/**
 	 * Wrapper around session_id
 	 *
-	 * @return string
 	 * @throws SessionNotAvailableException
 	 * @since 9.1.0
 	 */

@@ -33,7 +33,6 @@ interface IIncomingSignedRequest extends ISignedRequest {
 	/**
 	 * returns the base IRequest
 	 *
-	 * @return IRequest
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\IIncomingSignedRequest}
 	 */
@@ -43,7 +42,6 @@ interface IIncomingSignedRequest extends ISignedRequest {
 	 * get the hostname at the source of the base request.
 	 * based on the keyId defined in the signature header.
 	 *
-	 * @return string
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\IIncomingSignedRequest}
 	 */
@@ -53,7 +51,6 @@ interface IIncomingSignedRequest extends ISignedRequest {
 	 * returns the keyId extracted from the signature headers.
 	 * keyId is a mandatory entry in the headers of a signed request.
 	 *
-	 * @return string
 	 * @throws SignatureElementNotFoundException
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\IIncomingSignedRequest}

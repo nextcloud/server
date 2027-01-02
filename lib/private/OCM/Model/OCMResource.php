@@ -33,9 +33,6 @@ class OCMResource implements IOCMResource {
 		return $this;
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
 	public function getName(): string {
 		return $this->name;

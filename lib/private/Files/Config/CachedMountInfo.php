@@ -86,8 +86,6 @@ class CachedMountInfo implements ICachedMountInfo {
 
 	/**
 	 * Get the internal path (within the storage) of the root of the mount
-	 *
-	 * @return string
 	 */
 	#[\Override]
 	public function getRootInternalPath(): string {

@@ -218,7 +218,6 @@ class ControllerMethodReflector implements IControllerMethodReflector {
 	 *
 	 * @param string $name the name of the annotation
 	 * @param string $key the string of the annotation
-	 * @return string
 	 */
 	public function getAnnotationParameter(string $name, string $key): string {
 		$name = strtolower($name);

@@ -987,7 +987,6 @@ class Connection extends PrimaryReadReplicaConnection {
 	 * Log a database exception if enabled
 	 *
 	 * @param \Exception $exception
-	 * @return void
 	 */
 	public function logDatabaseException(\Exception $exception): void {
 		if ($this->logDbException) {

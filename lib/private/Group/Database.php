@@ -97,10 +97,10 @@ class Database extends ABackend implements
 
 	/**
 	 * delete a group
-	 * @param string $gid gid of the group to delete
-	 * @return bool
 	 *
 	 * Deletes a group and removes it from the group_user-table
+	 *
+	 * @param string $gid gid of the group to delete
 	 */
 	#[\Override]
 	public function deleteGroup(string $gid): bool {
@@ -158,11 +158,11 @@ class Database extends ABackend implements
 
 	/**
 	 * Add a user to a group
-	 * @param string $uid Name of the user to add to group
-	 * @param string $gid Name of the group in which add the user
-	 * @return bool
 	 *
 	 * Adds a user to a group.
+	 *
+	 * @param string $uid Name of the user to add to group
+	 * @param string $gid Name of the group in which add the user
 	 */
 	#[\Override]
 	public function addToGroup(string $uid, string $gid): bool {
@@ -183,11 +183,11 @@ class Database extends ABackend implements
 
 	/**
 	 * Removes a user from a group
-	 * @param string $uid Name of the user to remove from group
-	 * @param string $gid Name of the group from which remove the user
-	 * @return bool
 	 *
 	 * removes the user from a group.
+	 *
+	 * @param string $uid Name of the user to remove from group
+	 * @param string $gid Name of the group from which remove the user
 	 */
 	#[\Override]
 	public function removeFromGroup(string $uid, string $gid): bool {
@@ -436,7 +436,6 @@ class Database extends ABackend implements
 	 * get the number of all users matching the search string in a group
 	 * @param string $gid
 	 * @param string $search
-	 * @return int
 	 */
 	#[\Override]
 	public function countUsersInGroup(string $gid, string $search = ''): int {
@@ -470,8 +469,6 @@ class Database extends ABackend implements
 	 * get the number of disabled users in a group
 	 *
 	 * @param string $gid
-	 *
-	 * @return int
 	 */
 	#[\Override]
 	public function countDisabledInGroup(string $gid): int {

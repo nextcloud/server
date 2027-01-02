@@ -67,7 +67,6 @@ class Comment implements IComment {
 	 * not permitted and must result in an IllegalIDChangeException.
 	 *
 	 * @param string $id
-	 * @return IComment
 	 * @throws IllegalIDChangeException
 	 * @since 9.0.0
 	 */

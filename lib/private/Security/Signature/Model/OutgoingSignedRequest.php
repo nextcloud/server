@@ -85,7 +85,6 @@ class OutgoingSignedRequest extends SignedRequest implements
 	/**
 	 * @inheritDoc
 	 *
-	 * @return string
 	 * @since 31.0.0
 	 */
 	#[\Override]
@@ -99,7 +98,6 @@ class OutgoingSignedRequest extends SignedRequest implements
 	 * @param string $key
 	 * @param string|int|float $value
 	 *
-	 * @return self
 	 * @since 31.0.0
 	 */
 	#[\Override]
@@ -111,7 +109,6 @@ class OutgoingSignedRequest extends SignedRequest implements
 	/**
 	 * @inheritDoc
 	 *
-	 * @return array
 	 * @since 31.0.0
 	 */
 	#[\Override]
@@ -124,7 +121,6 @@ class OutgoingSignedRequest extends SignedRequest implements
 	 *
 	 * @param list<string> $list
 	 *
-	 * @return self
 	 * @since 31.0.0
 	 */
 	#[\Override]
@@ -149,7 +145,6 @@ class OutgoingSignedRequest extends SignedRequest implements
 	 *
 	 * @param SignatureAlgorithm $algorithm
 	 *
-	 * @return self
 	 * @since 31.0.0
 	 */
 	#[\Override]
@@ -161,7 +156,6 @@ class OutgoingSignedRequest extends SignedRequest implements
 	/**
 	 * @inheritDoc
 	 *
-	 * @return SignatureAlgorithm
 	 * @since 31.0.0
 	 */
 	#[\Override]
@@ -172,7 +166,6 @@ class OutgoingSignedRequest extends SignedRequest implements
 	/**
 	 * @inheritDoc
 	 *
-	 * @return self
 	 * @throws SignatoryException
 	 * @throws SignatoryNotFoundException
 	 * @since 31.0.0
@@ -210,7 +203,6 @@ class OutgoingSignedRequest extends SignedRequest implements
 	 * @param string $privateKey
 	 * @param SignatureAlgorithm $algorithm
 	 *
-	 * @return string
 	 * @throws SignatoryException
 	 */
 	private function signString(string $clear, string $privateKey, SignatureAlgorithm $algorithm): string {

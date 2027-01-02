@@ -25,17 +25,11 @@ class SearchComparison implements ISearchComparison {
 	) {
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
 	public function getType(): string {
 		return $this->type;
 	}
 
-	/**
-	 * @return string
-	 */
 	#[\Override]
 	public function getField(): string {
 		return $this->field;
@@ -47,7 +41,6 @@ class SearchComparison implements ISearchComparison {
 	}
 
 	/**
-	 * @return string
 	 * @since 28.0.0
 	 */
 	#[\Override]

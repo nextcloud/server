@@ -505,7 +505,6 @@ class Cache implements ICache {
 	 * extract query parts and params array from data array
 	 *
 	 * @param array $data
-	 * @return array
 	 */
 	protected function normalizeData(array $data): array {
 		$doNotCopyStorageMTime = false;

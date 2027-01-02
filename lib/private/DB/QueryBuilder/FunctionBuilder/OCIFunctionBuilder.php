@@ -34,7 +34,6 @@ class OCIFunctionBuilder extends FunctionBuilder {
 	 *
 	 * @param string|ILiteral|IParameter|IQueryFunction $x
 	 * @param string|ILiteral|IParameter|IQueryFunction $y
-	 * @return IQueryFunction
 	 */
 	#[\Override]
 	public function greatest($x, $y): IQueryFunction {
@@ -55,7 +54,6 @@ class OCIFunctionBuilder extends FunctionBuilder {
 	 *
 	 * @param string|ILiteral|IParameter|IQueryFunction $x
 	 * @param string|ILiteral|IParameter|IQueryFunction $y
-	 * @return IQueryFunction
 	 */
 	#[\Override]
 	public function least($x, $y): IQueryFunction {

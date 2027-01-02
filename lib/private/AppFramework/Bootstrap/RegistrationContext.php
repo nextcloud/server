@@ -1138,7 +1138,6 @@ class RegistrationContext {
 	}
 
 	/**
-	 * @return ServiceRegistration|null
 	 * @psalm-return ServiceRegistration<ITalkBackend>|null
 	 */
 	public function getTalkBackendRegistration(): ?ServiceRegistration {
@@ -1243,8 +1242,6 @@ class RegistrationContext {
 	 * null if none registered.
 	 *
 	 * @param string $appId
-	 *
-	 * @return ILexicon|null
 	 */
 	public function getConfigLexicon(string $appId): ?ILexicon {
 		if (!array_key_exists($appId, $this->configLexiconClasses)) {

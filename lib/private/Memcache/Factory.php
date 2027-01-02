@@ -160,7 +160,6 @@ class Factory implements ICacheFactory {
 	 * create a cache instance for storing locks
 	 *
 	 * @param string $prefix
-	 * @return IMemcache
 	 */
 	#[\Override]
 	public function createLocking(string $prefix = ''): IMemcache {
@@ -183,7 +182,6 @@ class Factory implements ICacheFactory {
 	 * create a distributed cache instance
 	 *
 	 * @param string $prefix
-	 * @return ICache
 	 */
 	#[\Override]
 	public function createDistributed(string $prefix = ''): ICache {
@@ -206,7 +204,6 @@ class Factory implements ICacheFactory {
 	 * create a local cache instance
 	 *
 	 * @param string $prefix
-	 * @return ICache
 	 */
 	#[\Override]
 	public function createLocal(string $prefix = ''): ICache {
@@ -227,8 +224,6 @@ class Factory implements ICacheFactory {
 
 	/**
 	 * check memcache availability
-	 *
-	 * @return bool
 	 */
 	#[\Override]
 	public function isAvailable(): bool {
@@ -242,8 +237,6 @@ class Factory implements ICacheFactory {
 
 	/**
 	 * Check if a local memory cache backend is available
-	 *
-	 * @return bool
 	 */
 	#[\Override]
 	public function isLocalCacheAvailable(): bool {

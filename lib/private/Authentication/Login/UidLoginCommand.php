@@ -19,8 +19,6 @@ class UidLoginCommand extends ALoginCommand {
 
 	/**
 	 * @param LoginData $loginData
-	 *
-	 * @return LoginResult
 	 */
 	#[\Override]
 	public function process(LoginData $loginData): LoginResult {

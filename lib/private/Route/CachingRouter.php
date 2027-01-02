@@ -95,7 +95,6 @@ class CachingRouter extends Router {
 	 *
 	 * @param string $url The url to find
 	 * @throws \Exception
-	 * @return array
 	 */
 	#[\Override]
 	public function findMatchingRoute(string $url): array {

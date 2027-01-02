@@ -57,8 +57,6 @@ interface IFullTextSearchManager {
 	 * are registered)
 	 *
 	 * @since 16.0.0
-	 *
-	 * @return bool
 	 */
 	public function isAvailable(): bool;
 
@@ -76,8 +74,6 @@ interface IFullTextSearchManager {
 	 * @since 15.0.0
 	 *
 	 * @param string $providerId
-	 *
-	 * @return bool
 	 */
 	public function isProviderIndexed(string $providerId): bool;
 
@@ -89,8 +85,6 @@ interface IFullTextSearchManager {
 	 *
 	 * @param string $providerId
 	 * @param string $documentId
-	 *
-	 * @return IIndex
 	 */
 	public function getIndex(string $providerId, string $documentId): IIndex;
 
@@ -105,8 +99,6 @@ interface IFullTextSearchManager {
 	 * @param string $documentId
 	 * @param string $userId
 	 * @param int $status
-	 *
-	 * @return IIndex
 	 */
 	public function createIndex(string $providerId, string $documentId, string $userId, int $status = 0): IIndex;
 

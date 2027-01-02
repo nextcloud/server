@@ -42,8 +42,6 @@ interface ISearchTemplate {
 	 * @since 16.0.0
 	 *
 	 * @param string $class
-	 *
-	 * @return ISearchTemplate
 	 */
 	public function setIcon(string $class): ISearchTemplate;
 
@@ -51,8 +49,6 @@ interface ISearchTemplate {
 	 * Get the class of the icon.
 	 *
 	 * @since 16.0.0
-	 *
-	 * @return string
 	 */
 	public function getIcon(): string;
 
@@ -62,8 +58,6 @@ interface ISearchTemplate {
 	 * @since 16.0.0
 	 *
 	 * @param string $css
-	 *
-	 * @return ISearchTemplate
 	 */
 	public function setCss(string $css): ISearchTemplate;
 
@@ -71,8 +65,6 @@ interface ISearchTemplate {
 	 * Get the path of the CSS file.
 	 *
 	 * @since 16.0.0
-	 *
-	 * @return string
 	 */
 	public function getCss(): string;
 
@@ -85,8 +77,6 @@ interface ISearchTemplate {
 	 * @since 16.0.0
 	 *
 	 * @param string $template
-	 *
-	 * @return ISearchTemplate
 	 */
 	public function setTemplate(string $template): ISearchTemplate;
 
@@ -94,8 +84,6 @@ interface ISearchTemplate {
 	 * Get the path of the template file.
 	 *
 	 * @since 16.0.0
-	 *
-	 * @return string
 	 */
 	public function getTemplate(): string;
 
@@ -108,8 +96,6 @@ interface ISearchTemplate {
 	 * @since 16.0.0
 	 *
 	 * @param ISearchOption $option
-	 *
-	 * @return ISearchTemplate
 	 */
 	public function addPanelOption(ISearchOption $option): ISearchTemplate;
 
@@ -130,8 +116,6 @@ interface ISearchTemplate {
 	 * @since 16.0.0
 	 *
 	 * @param ISearchOption $option
-	 *
-	 * @return ISearchTemplate
 	 */
 	public function addNavigationOption(ISearchOption $option): ISearchTemplate;
 
@@ -139,8 +123,6 @@ interface ISearchTemplate {
 	 * Get all options to be displayed in the FullTextSearch navigation page.
 	 *
 	 * @since 16.0.0
-	 *
-	 * @return array
 	 */
 	public function getNavigationOptions(): array;
 }

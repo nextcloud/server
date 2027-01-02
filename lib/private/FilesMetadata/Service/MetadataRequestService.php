@@ -59,7 +59,6 @@ class MetadataRequestService {
 	 *
 	 * @param int $fileId file id
 	 *
-	 * @return IFilesMetadata
 	 * @throws FilesMetadataNotFoundException if no metadata are found in database
 	 */
 	public function getMetadataFromFileId(int $fileId, int $storageId): IFilesMetadata {
@@ -126,7 +125,6 @@ class MetadataRequestService {
 	 *
 	 * @param int $fileId file id
 	 *
-	 * @return void
 	 * @throws Exception
 	 */
 	public function dropMetadata(int $fileId): void {
@@ -181,7 +179,6 @@ class MetadataRequestService {
 
 	/**
 	 * generate a random token
-	 * @return string
 	 */
 	private function generateSyncToken(): string {
 		$chars = 'qwertyuiopasdfghjklzxcvbnmQWERTYUIOPASDFGHJKLZXCVBNM1234567890';

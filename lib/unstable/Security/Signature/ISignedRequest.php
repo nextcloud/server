@@ -31,7 +31,6 @@ interface ISignedRequest {
 	/**
 	 * payload of the request
 	 *
-	 * @return string
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\ISignedRequest}
 	 */
@@ -40,7 +39,6 @@ interface ISignedRequest {
 	/**
 	 * get algorithm used to generate digest
 	 *
-	 * @return DigestAlgorithm
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\ISignedRequest}
 	 * @psalm-suppress DeprecatedClass
@@ -50,7 +48,6 @@ interface ISignedRequest {
 	/**
 	 * checksum of the payload of the request
 	 *
-	 * @return string
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\ISignedRequest}
 	 */
@@ -61,7 +58,6 @@ interface ISignedRequest {
 	 *
 	 * @param array $elements
 	 *
-	 * @return self
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\ISignedRequest}
 	 */
@@ -70,7 +66,6 @@ interface ISignedRequest {
 	/**
 	 * get the list of elements in the Signature header of the request
 	 *
-	 * @return array
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\ISignedRequest}
 	 */
@@ -79,7 +74,6 @@ interface ISignedRequest {
 	/**
 	 * @param string $key
 	 *
-	 * @return string
 	 * @throws SignatureElementNotFoundException
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\ISignedRequest}
@@ -89,7 +83,6 @@ interface ISignedRequest {
 	/**
 	 * returns data used to generate signature
 	 *
-	 * @return array
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\ISignedRequest}
 	 */
@@ -98,7 +91,6 @@ interface ISignedRequest {
 	/**
 	 * get the signed version of the signature
 	 *
-	 * @return string
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\ISignedRequest}
 	 */
@@ -108,7 +100,6 @@ interface ISignedRequest {
 	 * set the signatory, containing keys and details, related to this request
 	 *
 	 * @param Signatory $signatory
-	 * @return self
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\ISignedRequest}
 	 * @psalm-suppress DeprecatedClass
@@ -118,7 +109,6 @@ interface ISignedRequest {
 	/**
 	 * get the signatory, containing keys and details, related to this request
 	 *
-	 * @return Signatory
 	 * @throws SignatoryNotFoundException
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\ISignedRequest}
@@ -129,7 +119,6 @@ interface ISignedRequest {
 	/**
 	 * returns if a signatory related to this request have been found and defined
 	 *
-	 * @return bool
 	 * @experimental 31.0.0
 	 * @deprecated 33.0.0 use {@see \OCP\Security\Signature\ISignedRequest}
 	 */

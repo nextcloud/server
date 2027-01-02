@@ -35,7 +35,6 @@ abstract class ProviderV2 implements IProviderV2 {
 	 * Check if a preview can be generated for $path
 	 *
 	 * @param FileInfo $file
-	 * @return bool
 	 */
 	#[\Override]
 	public function isAvailable(FileInfo $file): bool {

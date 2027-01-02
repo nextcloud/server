@@ -78,7 +78,6 @@ interface ISearchRequestSimpleQuery {
 	/**
 	 * Get the compare type of the query
 	 *
-	 * @return int
 	 * @since 17.0.0
 	 */
 	public function getType(): int;
@@ -86,7 +85,6 @@ interface ISearchRequestSimpleQuery {
 	/**
 	 * Get the field to apply query
 	 *
-	 * @return string
 	 * @since 17.0.0
 	 */
 	public function getField(): string;
@@ -96,7 +94,6 @@ interface ISearchRequestSimpleQuery {
 	 *
 	 * @param string $field
 	 *
-	 * @return ISearchRequestSimpleQuery
 	 * @since 17.0.0
 	 */
 	public function setField(string $field): ISearchRequestSimpleQuery;
@@ -104,7 +101,6 @@ interface ISearchRequestSimpleQuery {
 	/**
 	 * Get the all values to compare
 	 *
-	 * @return array
 	 * @since 17.0.0
 	 */
 	public function getValues(): array;
@@ -114,7 +110,6 @@ interface ISearchRequestSimpleQuery {
 	 *
 	 * @param string $value
 	 *
-	 * @return ISearchRequestSimpleQuery
 	 * @since 17.0.0
 	 */
 	public function addValue(string $value): ISearchRequestSimpleQuery;
@@ -124,7 +119,6 @@ interface ISearchRequestSimpleQuery {
 	 *
 	 * @param int $value
 	 *
-	 * @return ISearchRequestSimpleQuery
 	 * @since 17.0.0
 	 */
 	public function addValueInt(int $value): ISearchRequestSimpleQuery;
@@ -134,7 +128,6 @@ interface ISearchRequestSimpleQuery {
 	 *
 	 * @param array $value
 	 *
-	 * @return ISearchRequestSimpleQuery
 	 * @since 17.0.0
 	 */
 	public function addValueArray(array $value): ISearchRequestSimpleQuery;
@@ -144,7 +137,6 @@ interface ISearchRequestSimpleQuery {
 	 *
 	 * @param bool $value
 	 *
-	 * @return ISearchRequestSimpleQuery
 	 * @since 17.0.0
 	 */
 	public function addValueBool(bool $value): ISearchRequestSimpleQuery;

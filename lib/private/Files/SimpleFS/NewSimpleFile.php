@@ -156,8 +156,6 @@ class NewSimpleFile implements ISimpleFile {
 
 	/**
 	 * Get the MimeType
-	 *
-	 * @return string
 	 */
 	#[\Override]
 	public function getMimeType(): string {

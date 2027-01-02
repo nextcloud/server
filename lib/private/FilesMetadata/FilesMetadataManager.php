@@ -66,7 +66,6 @@ class FilesMetadataManager implements IFilesMetadataManager {
 	 * @param Node $node related node
 	 * @param int $process type of process
 	 *
-	 * @return IFilesMetadata
 	 * @throws FilesMetadataException if metadata are invalid
 	 * @throws InvalidPathException if path to file is not valid
 	 * @throws NotFoundException if file cannot be found
@@ -125,7 +124,6 @@ class FilesMetadataManager implements IFilesMetadataManager {
 	 * @param ?int $storageId
 	 *
 	 * @inheritDoc
-	 * @return IFilesMetadata
 	 * @throws FilesMetadataNotFoundException if not found
 	 * @since 28.0.0
 	 */
@@ -263,7 +261,6 @@ class FilesMetadataManager implements IFilesMetadataManager {
 	 * @param string $fileIdField alias of the field that contains file ids
 	 *
 	 * @inheritDoc
-	 * @return IMetadataQuery
 	 * @see IMetadataQuery
 	 * @since 28.0.0
 	 */
@@ -278,7 +275,6 @@ class FilesMetadataManager implements IFilesMetadataManager {
 
 	/**
 	 * @inheritDoc
-	 * @return IFilesMetadata
 	 * @since 28.0.0
 	 */
 	#[\Override]

@@ -76,7 +76,6 @@ class ShardQueryRunner {
 	 * @param array{column: string, order: string}[] $sortList
 	 * @param int|null $limit
 	 * @param int|null $offset
-	 * @return IResult
 	 */
 	public function executeQuery(
 		IQueryBuilder $query,
@@ -164,7 +163,6 @@ class ShardQueryRunner {
 	 * @param bool $allShards
 	 * @param int[] $shardKeys
 	 * @param int[] $primaryKeys
-	 * @return int
 	 * @throws \OCP\DB\Exception
 	 */
 	public function executeStatement(IQueryBuilder $query, bool $allShards, array $shardKeys, array $primaryKeys): int {

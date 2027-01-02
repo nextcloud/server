@@ -40,8 +40,6 @@ interface ISearchOption {
 	 * @since 16.0.0
 	 *
 	 * @param string $name
-	 *
-	 * @return ISearchOption
 	 */
 	public function setName(string $name): ISearchOption;
 
@@ -49,8 +47,6 @@ interface ISearchOption {
 	 * Get the name/key of the option.
 	 *
 	 * @since 16.0.0
-	 *
-	 * @return string
 	 */
 	public function getName(): string;
 
@@ -60,8 +56,6 @@ interface ISearchOption {
 	 * @since 16.0.0
 	 *
 	 * @param string $title
-	 *
-	 * @return ISearchOption
 	 */
 	public function setTitle(string $title): ISearchOption;
 
@@ -69,8 +63,6 @@ interface ISearchOption {
 	 * Get the title of the option.
 	 *
 	 * @since 16.0.0
-	 *
-	 * @return string
 	 */
 	public function getTitle(): string;
 
@@ -81,8 +73,6 @@ interface ISearchOption {
 	 * @since 16.0.0
 	 *
 	 * @param string $type
-	 *
-	 * @return ISearchOption
 	 */
 	public function setType(string $type): ISearchOption;
 
@@ -90,8 +80,6 @@ interface ISearchOption {
 	 * Get the type of the option.
 	 *
 	 * @since 16.0.0
-	 *
-	 * @return string
 	 */
 	public function getType(): string;
 
@@ -102,8 +90,6 @@ interface ISearchOption {
 	 * @since 16.0.0
 	 *
 	 * @param string $size
-	 *
-	 * @return ISearchOption
 	 */
 	public function setSize(string $size): ISearchOption;
 
@@ -111,8 +97,6 @@ interface ISearchOption {
 	 * Get the size of the INPUT.
 	 *
 	 * @since 16.0.0
-	 *
-	 * @return string
 	 */
 	public function getSize(): string;
 
@@ -123,8 +107,6 @@ interface ISearchOption {
 	 * @since 16.0.0
 	 *
 	 * @param string $placeholder
-	 *
-	 * @return ISearchOption
 	 */
 	public function setPlaceholder(string $placeholder): ISearchOption;
 
@@ -132,8 +114,6 @@ interface ISearchOption {
 	 * Get the placeholder.
 	 *
 	 * @since 16.0.0
-	 *
-	 * @return string
 	 */
 	public function getPlaceholder(): string;
 }

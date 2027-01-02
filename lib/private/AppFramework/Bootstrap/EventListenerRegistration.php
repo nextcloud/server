@@ -25,16 +25,10 @@ class EventListenerRegistration extends ServiceRegistration {
 		parent::__construct($appId, $service);
 	}
 
-	/**
-	 * @return string
-	 */
 	public function getEvent(): string {
 		return $this->event;
 	}
 
-	/**
-	 * @return int
-	 */
 	public function getPriority(): int {
 		return $this->priority;
 	}

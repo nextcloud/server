@@ -429,7 +429,6 @@ class Factory implements IFactory {
 	 * Return the language to use when sending something to a user
 	 *
 	 * @param IUser|null $user
-	 * @return string
 	 * @since 20.0.0
 	 */
 	#[\Override]

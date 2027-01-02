@@ -56,7 +56,6 @@ class KnownUserService {
 	 *
 	 * @param string $knownTo User id of the owner of the phonebook
 	 * @param string $contactUserId User id of the contact in the phonebook
-	 * @return bool
 	 */
 	public function isKnownToUser(string $knownTo, string $contactUserId): bool {
 		if ($knownTo === $contactUserId) {

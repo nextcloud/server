@@ -32,7 +32,6 @@ class CSPMiddleware extends Middleware {
 	 * @param Controller $controller
 	 * @param string $methodName
 	 * @param Response $response
-	 * @return Response
 	 */
 	#[\Override]
 	public function afterController(Controller $controller, string $methodName, Response $response): Response {

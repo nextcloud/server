@@ -377,7 +377,6 @@ class Manager extends PublicEmitter implements IGroupManager {
 
 	/**
 	 * @param string $groupId
-	 * @return ?string
 	 */
 	#[\Override]
 	public function getDisplayName(string $groupId): ?string {
