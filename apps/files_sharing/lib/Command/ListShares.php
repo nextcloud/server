@@ -65,7 +65,10 @@ class ListShares extends Base {
 		}
 
 		// todo: do some pre-filtering instead of first querying all shares
-		/** @var \Iterator<IShare> $allShares */
+		/**
+		 * @var \Iterator<IShare> $allShares
+		 * @psalm-suppress InternalMethod
+		 */
 		$allShares = $this->shareManager->getAllShares();
 		$shares = new \CallbackFilterIterator($allShares, function (IShare $share) use ($input) {
 			return $this->shouldShowShare($input, $share);

@@ -32,7 +32,7 @@ class AnyLoginFailedEvent extends Event {
 
 	/**
 	 * @since 26.0.0
-	 * @deprecated 31.0.0 Use getLoginName() instead
+	 * @deprecated 31.0.0 Use {@see \OCP\Authentication\Events\AnyLoginFailedEvent::getLoginName()} instead
 	 */
 	public function geLoginName(): string {
 		return $this->loginName;

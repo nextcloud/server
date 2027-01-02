@@ -117,7 +117,7 @@ interface IEMailTemplate {
 	 *                               if empty the $text is used, if false none will be used
 	 * @param string|bool $plainMetaInfo Meta info that is used in the plain text email
 	 *                                   if empty the $metaInfo is used, if false none will be used
-	 * @param integer plainIndent If > 0, Indent plainText by this amount.
+	 * @param integer $plainIndent If > 0, Indent plainText by this amount.
 	 * @since 12.0.0
 	 */
 	public function addBodyListItem(string $text, string $metaInfo = '', string $icon = '', $plainText = '', $plainMetaInfo = '', $plainIndent = 0);

@@ -325,10 +325,10 @@ interface IUserConfig {
 	 * @since 32.0.0
 	 *
 	 * @see IUserConfig for explanation about lazy loading
-	 * @see getValueInt()
-	 * @see getValueFloat()
-	 * @see getValueBool()
-	 * @see getValueArray()
+	 * @see self::getValueInt()
+	 * @see self::getValueFloat()
+	 * @see self::getValueBool()
+	 * @see self::getValueArray()
 	 */
 	public function getValueString(string $userId, string $app, string $key, string $default = '', bool $lazy = false): string;
 
@@ -349,10 +349,10 @@ interface IUserConfig {
 	 * @since 32.0.0
 	 *
 	 * @see IUserConfig for explanation about lazy loading
-	 * @see getValueString()
-	 * @see getValueFloat()
-	 * @see getValueBool()
-	 * @see getValueArray()
+	 * @see self::getValueString()
+	 * @see self::getValueFloat()
+	 * @see self::getValueBool()
+	 * @see self::getValueArray()
 	 */
 	public function getValueInt(string $userId, string $app, string $key, int $default = 0, bool $lazy = false): int;
 
@@ -373,10 +373,10 @@ interface IUserConfig {
 	 * @since 32.0.0
 	 *
 	 * @see IUserConfig for explanation about lazy loading
-	 * @see getValueString()
-	 * @see getValueInt()
-	 * @see getValueBool()
-	 * @see getValueArray()
+	 * @see self::getValueString()
+	 * @see self::getValueInt()
+	 * @see self::getValueBool()
+	 * @see self::getValueArray()
 	 */
 	public function getValueFloat(string $userId, string $app, string $key, float $default = 0, bool $lazy = false): float;
 
@@ -396,11 +396,11 @@ interface IUserConfig {
 	 *
 	 * @since 32.0.0
 	 *
-	 * @see IUserPrefences for explanation about lazy loading
-	 * @see getValueString()
-	 * @see getValueInt()
-	 * @see getValueFloat()
-	 * @see getValueArray()
+	 * @see IUserConfig for explanation about lazy loading
+	 * @see self::getValueString()
+	 * @see self::getValueInt()
+	 * @see self::getValueFloat()
+	 * @see self::getValueArray()
 	 */
 	public function getValueBool(string $userId, string $app, string $key, bool $default = false, bool $lazy = false): bool;
 
@@ -421,10 +421,10 @@ interface IUserConfig {
 	 * @since 32.0.0
 	 *
 	 * @see IUserConfig for explanation about lazy loading
-	 * @see getValueString()
-	 * @see getValueInt()
-	 * @see getValueFloat()
-	 * @see getValueBool()
+	 * @see self::getValueString()
+	 * @see self::getValueInt()
+	 * @see self::getValueFloat()
+	 * @see self::getValueBool()
 	 */
 	public function getValueArray(string $userId, string $app, string $key, array $default = [], bool $lazy = false): array;
 
@@ -474,14 +474,14 @@ interface IUserConfig {
 	 * If config key is already known with the exact same config value, the database is not updated.
 	 * If config key is not supposed to be read during the boot of the cloud, it is advised to set it as lazy loaded.
 	 *
-	 * If config value was previously stored as sensitive or lazy loaded, status cannot be altered without using {@see deleteKey()} first
+	 * If config value was previously stored as sensitive or lazy loaded, status cannot be altered without using {@see self::deleteKey()} first
 	 *
 	 * @param string $userId id of the user
 	 * @param string $app id of the app
 	 * @param string $key config key
 	 * @param string $value config value
-	 * @param bool $sensitive if TRUE value will be hidden when listing config values.
 	 * @param bool $lazy set config as lazy loaded
+	 * @param int $flags bitflag of the FLAG_* constants, e.g. {@see self::FLAG_SENSITIVE}
 	 *
 	 * @return bool TRUE if value was different, therefor updated in database
 	 * @throws \InvalidArgumentException if $userId, $app or $key is invalid (too long, or empty string)
@@ -489,10 +489,10 @@ interface IUserConfig {
 	 * @since 32.0.0
 	 *
 	 * @see IUserConfig for explanation about lazy loading
-	 * @see setValueInt()
-	 * @see setValueFloat()
-	 * @see setValueBool()
-	 * @see setValueArray()
+	 * @see self::setValueInt()
+	 * @see self::setValueFloat()
+	 * @see self::setValueBool()
+	 * @see self::setValueArray()
 	 */
 	public function setValueString(string $userId, string $app, string $key, string $value, bool $lazy = false, int $flags = 0): bool;
 
@@ -502,19 +502,19 @@ interface IUserConfig {
 	 * When handling huge value around and/or above 2,147,483,647, a debug log will be generated
 	 * on 64bits system, as php int type reach its limit (and throw an exception) on 32bits when using huge numbers.
 	 *
-	 * When using huge numbers, it is advised to use {@see \OCP\Util::numericToNumber()} and {@see setValueString()}
+	 * When using huge numbers, it is advised to use {@see \OCP\Util::numericToNumber()} and {@see self::setValueString()}
 	 *
 	 * If config key is already known with the exact same config value, the database is not updated.
 	 * If config key is not supposed to be read during the boot of the cloud, it is advised to set it as lazy loaded.
 	 *
-	 * If config value was previously stored as sensitive or lazy loaded, status cannot be altered without using {@see deleteKey()} first
+	 * If config value was previously stored as sensitive or lazy loaded, status cannot be altered without using {@see self::deleteKey()} first
 	 *
 	 * @param string $userId id of the user
 	 * @param string $app id of the app
 	 * @param string $key config key
 	 * @param int $value config value
-	 * @param bool $sensitive if TRUE value will be hidden when listing config values.
 	 * @param bool $lazy set config as lazy loaded
+	 * @param int $flags bitflag of the FLAG_* constants, e.g. {@see self::FLAG_SENSITIVE}
 	 *
 	 * @return bool TRUE if value was different, therefor updated in database
 	 * @throws \InvalidArgumentException if $userId, $app or $key is invalid (too long, or empty string)
@@ -522,10 +522,10 @@ interface IUserConfig {
 	 * @since 32.0.0
 	 *
 	 * @see IUserConfig for explanation about lazy loading
-	 * @see setValueString()
-	 * @see setValueFloat()
-	 * @see setValueBool()
-	 * @see setValueArray()
+	 * @see self::setValueString()
+	 * @see self::setValueFloat()
+	 * @see self::setValueBool()
+	 * @see self::setValueArray()
 	 */
 	public function setValueInt(string $userId, string $app, string $key, int $value, bool $lazy = false, int $flags = 0): bool;
 
@@ -535,14 +535,14 @@ interface IUserConfig {
 	 * If config key is already known with the exact same config value, the database is not updated.
 	 * If config key is not supposed to be read during the boot of the cloud, it is advised to set it as lazy loaded.
 	 *
-	 * If config value was previously stored as sensitive or lazy loaded, status cannot be altered without using {@see deleteKey()} first
+	 * If config value was previously stored as sensitive or lazy loaded, status cannot be altered without using {@see self::deleteKey()} first
 	 *
 	 * @param string $userId id of the user
 	 * @param string $app id of the app
 	 * @param string $key config key
 	 * @param float $value config value
-	 * @param bool $sensitive if TRUE value will be hidden when listing config values.
 	 * @param bool $lazy set config as lazy loaded
+	 * @param int $flags bitflag of the FLAG_* constants, e.g. {@see self::FLAG_SENSITIVE}
 	 *
 	 * @return bool TRUE if value was different, therefor updated in database
 	 * @throws \InvalidArgumentException if $userId, $app or $key is invalid (too long, or empty string)
@@ -550,10 +550,10 @@ interface IUserConfig {
 	 * @since 32.0.0
 	 *
 	 * @see IUserConfig for explanation about lazy loading
-	 * @see setValueString()
-	 * @see setValueInt()
-	 * @see setValueBool()
-	 * @see setValueArray()
+	 * @see self::setValueString()
+	 * @see self::setValueInt()
+	 * @see self::setValueBool()
+	 * @see self::setValueArray()
 	 */
 	public function setValueFloat(string $userId, string $app, string $key, float $value, bool $lazy = false, int $flags = 0): bool;
 
@@ -563,7 +563,7 @@ interface IUserConfig {
 	 * If config key is already known with the exact same config value, the database is not updated.
 	 * If config key is not supposed to be read during the boot of the cloud, it is advised to set it as lazy loaded.
 	 *
-	 * If config value was previously stored as lazy loaded, status cannot be altered without using {@see deleteKey()} first
+	 * If config value was previously stored as lazy loaded, status cannot be altered without using {@see self::deleteKey()} first
 	 *
 	 * @param string $userId id of the user
 	 * @param string $app id of the app
@@ -577,10 +577,10 @@ interface IUserConfig {
 	 * @since 32.0.0
 	 *
 	 * @see IUserConfig for explanation about lazy loading
-	 * @see setValueString()
-	 * @see setValueInt()
-	 * @see setValueFloat()
-	 * @see setValueArray()
+	 * @see self::setValueString()
+	 * @see self::setValueInt()
+	 * @see self::setValueFloat()
+	 * @see self::setValueArray()
 	 */
 	public function setValueBool(string $userId, string $app, string $key, bool $value, bool $lazy = false): bool;
 
@@ -590,14 +590,14 @@ interface IUserConfig {
 	 * If config key is already known with the exact same config value, the database is not updated.
 	 * If config key is not supposed to be read during the boot of the cloud, it is advised to set it as lazy loaded.
 	 *
-	 * If config value was previously stored as sensitive or lazy loaded, status cannot be altered without using {@see deleteKey()} first
+	 * If config value was previously stored as sensitive or lazy loaded, status cannot be altered without using {@see self::deleteKey()} first
 	 *
 	 * @param string $userId id of the user
 	 * @param string $app id of the app
 	 * @param string $key config key
 	 * @param array $value config value
-	 * @param bool $sensitive if TRUE value will be hidden when listing config values.
 	 * @param bool $lazy set config as lazy loaded
+	 * @param int $flags bitflag of the FLAG_* constants, e.g. {@see self::FLAG_SENSITIVE}
 	 *
 	 * @return bool TRUE if value was different, therefor updated in database
 	 * @throws \InvalidArgumentException if $userId, $app or $key is invalid (too long, or empty string)
@@ -605,10 +605,10 @@ interface IUserConfig {
 	 * @since 32.0.0
 	 *
 	 * @see IUserConfig for explanation about lazy loading
-	 * @see setValueString()
-	 * @see setValueInt()
-	 * @see setValueFloat()
-	 * @see setValueBool()
+	 * @see self::setValueString()
+	 * @see self::setValueInt()
+	 * @see self::setValueFloat()
+	 * @see self::setValueBool()
 	 */
 	public function setValueArray(string $userId, string $app, string $key, array $value, bool $lazy = false, int $flags = 0): bool;
 

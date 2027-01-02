@@ -25,7 +25,7 @@ use function array_key_exists;
  * @since 18.0.0
  * @template-implements ArrayAccess<array-key, mixed>
  * @template-implements IteratorAggregate<array-key, mixed>
- * @deprecated 22.0.0 use \OCP\EventDispatcher\Event
+ * @deprecated 22.0.0 use {@see \OCP\EventDispatcher\Event}
  */
 class GenericEvent extends Event implements ArrayAccess, IteratorAggregate {
 	/** @deprecated 22.0.0 */

@@ -43,7 +43,7 @@ interface IUser {
 	/**
 	 * The display name stored for the user.
 	 *
-	 * Unlike {@see getDisplayName()}, this does not fall back to the user id.
+	 * Unlike {@see self::getDisplayName()}, this does not fall back to the user id.
 	 * An empty string means no display name is stored.
 	 *
 	 * @since 36.0.0
@@ -243,7 +243,7 @@ interface IUser {
 	 *
 	 * @param string|null $mailAddress
 	 * @since 9.0.0
-	 * @deprecated 23.0.0 use setSystemEMailAddress() or setPrimaryEMailAddress()
+	 * @deprecated 23.0.0 use {@see \OCP\IUser::setSystemEMailAddress()} or {@see \OCP\IUser::setPrimaryEMailAddress()}
 	 */
 	public function setEMailAddress($mailAddress): void;
 

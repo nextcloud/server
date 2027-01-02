@@ -67,7 +67,7 @@ interface ICloudFederationProviderManager {
 	 * @return mixed
 	 *
 	 * @since 14.0.0
-	 * @deprecated 29.0.0 - Use {@see sendCloudShare()} instead and handle errors manually
+	 * @deprecated 29.0.0 - Use {@see self::sendCloudShare()} instead and handle errors manually
 	 */
 	public function sendShare(ICloudFederationShare $share);
 
@@ -87,7 +87,7 @@ interface ICloudFederationProviderManager {
 	 * @return array|false
 	 *
 	 * @since 14.0.0
-	 * @deprecated 29.0.0 - Use {@see sendCloudNotification()} instead and handle errors manually
+	 * @deprecated 29.0.0 - Use {@see self::sendCloudNotification()} instead and handle errors manually
 	 */
 	public function sendNotification($url, ICloudFederationNotification $notification);
 

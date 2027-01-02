@@ -370,7 +370,7 @@ interface IFilesMetadata extends JsonSerializable {
 	 * @param array $data serialized version of the object
 	 *
 	 * @return self
-	 * @see jsonSerialize
+	 * @see self::jsonSerialize()
 	 * @since 28.0.0
 	 */
 	public function import(array $data): self;

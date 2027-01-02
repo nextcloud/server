@@ -41,7 +41,7 @@ class VerifyMountPointEvent extends Event {
 
 	/**
 	 * @since 19.0.0
-	 * @depecated 34.0.0 Get the user folder for `$this->getUser()` instead
+	 * @deprecated 34.0.0 Get the user folder for `$this->getUser()` instead
 	 */
 	public function getView(): View {
 		return $this->view;

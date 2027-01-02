@@ -50,7 +50,7 @@ interface IQueryBuilder {
 
 	/**
 	 * @since 9.0.0
-	 * @deprecated 31.0.0 - use PARAM_DATETIME_MUTABLE instead
+	 * @deprecated 31.0.0 - use {@see \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_DATETIME_MUTABLE} instead
 	 */
 	public const PARAM_DATE = Types::DATETIME_MUTABLE;
 
@@ -334,7 +334,7 @@ interface IQueryBuilder {
 
 	/**
 	 * Gets the position of the first result the query object was set to retrieve (the "offset").
-	 * Returns 0 if {@link setFirstResult} was not applied to this QueryBuilder.
+	 * Returns 0 if {@see self::setFirstResult()} was not applied to this QueryBuilder.
 	 *
 	 * @return int The position of the first result.
 	 * @since 8.2.0
@@ -353,7 +353,7 @@ interface IQueryBuilder {
 
 	/**
 	 * Gets the maximum number of results the query object was set to retrieve (the "limit").
-	 * Returns NULL if {@link setMaxResults} was not applied to this query builder.
+	 * Returns NULL if {@see self::setMaxResults()} was not applied to this query builder.
 	 *
 	 * @return int|null The maximum number of results.
 	 * @since 8.2.0
@@ -698,7 +698,7 @@ interface IQueryBuilder {
 	 *
 	 * @return $this This QueryBuilder instance.
 	 *
-	 * @see where()
+	 * @see self::where()
 	 * @since 8.2.0
 	 *
 	 * @psalm-taint-sink sql $where
@@ -721,7 +721,7 @@ interface IQueryBuilder {
 	 *
 	 * @return $this This QueryBuilder instance.
 	 *
-	 * @see where()
+	 * @see self::where()
 	 * @since 8.2.0
 	 *
 	 * @psalm-taint-sink sql $where

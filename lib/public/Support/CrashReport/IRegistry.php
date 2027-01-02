@@ -24,7 +24,7 @@ interface IRegistry {
 	 * @param IReporter $reporter
 	 *
 	 * @since 13.0.0
-	 * @deprecated 20.0.0 use IRegistrationContext::registerCrashReporter
+	 * @deprecated 20.0.0 use {@see \OCP\AppFramework\Bootstrap\IRegistrationContext::registerCrashReporter()}
 	 * @see IRegistrationContext::registerCrashReporter()
 	 */
 	public function register(IReporter $reporter): void;

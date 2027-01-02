@@ -24,7 +24,7 @@ interface IStorageFactory {
 	 * The BeforeFileSystemSetupEvent should be used in most cases instead to add storage wrappers.
 	 *
 	 * @param non-empty-string $wrapperName
-	 * @param callable(string $mountPoint, IStorage $storage, IMountPoint $mountPoint): IStorage $callback
+	 * @param callable(string $mountPoint, IStorage $storage, IMountPoint $mount): IStorage $callback
 	 * @param int<0, 100> $priority
 	 * @param IMountPoint[] $existingMounts
 	 *

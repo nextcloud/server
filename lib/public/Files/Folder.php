@@ -140,7 +140,7 @@ interface Folder extends Node {
 	/**
 	 * Search for files by system tag within this folder.
 	 *
-	 * @param string|int $tag tag name
+	 * @param string $tagName tag name
 	 * @param string $userId user id to ensure access on returned nodes
 	 * @return \OCP\Files\Node[]
 	 * @since 28.0.0

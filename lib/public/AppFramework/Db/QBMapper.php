@@ -303,7 +303,7 @@ abstract class QBMapper {
 	 * @throws Exception
 	 * @throws MultipleObjectsReturnedException if more than one item exist
 	 * @throws DoesNotExistException if the item does not exist
-	 * @see findEntity
+	 * @see self::findEntity()
 	 *
 	 * @since 14.0.0
 	 */

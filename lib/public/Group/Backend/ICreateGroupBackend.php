@@ -13,7 +13,7 @@ use OCP\AppFramework\Attribute\Implementable;
 
 /**
  * @since 14.0.0
- * @deprecated 30.0.0 Use ICreateNamedGroupBackend instead
+ * @deprecated 30.0.0 Use {@see \OCP\Group\Backend\ICreateNamedGroupBackend} instead
  */
 #[Implementable(since: '14.0.0')]
 interface ICreateGroupBackend {

@@ -17,7 +17,7 @@ use Psr\Container\ContainerInterface;
  * Factory interface for system tag managers
  *
  * @since 9.0.0
- * @deprecated 33.0.0 use Dependency Injection instead, or \OCP\Server::get
+ * @deprecated 33.0.0 use Dependency Injection instead, or {@see \OCP\Server::get()}
  */
 interface ISystemTagManagerFactory {
 	/**

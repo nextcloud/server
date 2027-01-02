@@ -462,7 +462,7 @@ interface IShare {
 
 	/**
 	 * Sets the password for the shared, but in it's already hashed form.
-	 * Use {@see isPasswordHashed} to check if the return value of {@see getPassword} is already hashed.
+	 * Use {@see self::isPasswordHashed()} to check if the return value of {@see self::getPassword()} is already hashed.
 	 *
 	 * @since 35.0.2
 	 */
@@ -479,7 +479,7 @@ interface IShare {
 	public function getPassword();
 
 	/**
-	 * Returns whether the return value of {@see getPassword} is already hashed.
+	 * Returns whether the return value of {@see self::getPassword()} is already hashed.
 	 *
 	 * @since 35.0.2
 	 */

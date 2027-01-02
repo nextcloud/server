@@ -90,7 +90,7 @@ interface IOCMProvider extends JsonSerializable {
 	public function getEndPoint(): string;
 
 	/**
-	 * create a new resource to later add it with {@see addResourceType()}
+	 * create a new resource to later add it with {@see self::addResourceType()}
 	 * @return IOCMResource
 	 * @since 28.0.0
 	 */

@@ -48,7 +48,7 @@ interface ITypedQueryBuilder extends IQueryBuilder {
 
 	/**
 	 * @inheritDoc
-	 * @internal This method does not work with {@see self}. Use {@see self::selectColumnDistinct()} or {@see self::selectAlias()} instead.
+	 * @internal This method does not work with {@see self}. Use {@see self::selectColumnsDistinct()} or {@see self::selectAlias()} instead.
 	 * @since 34.0.0
 	 */
 	#[Override]

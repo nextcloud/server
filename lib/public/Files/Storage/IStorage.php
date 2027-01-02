@@ -310,7 +310,7 @@ interface IStorage {
 	 * @param string $path Either the path or the fileId
 	 * @return array{url: ?string, expiration: ?int}|false
 	 * @since 9.0.0
-	 * @deprecated Use IStorage::getDirectDownloadById instead.
+	 * @deprecated 33.0.0 Use {@see \OCP\Files\Storage\IStorage::getDirectDownloadById()} instead.
 	 */
 	public function getDirectDownload(string $path);
 

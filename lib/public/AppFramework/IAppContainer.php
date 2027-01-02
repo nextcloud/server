@@ -42,7 +42,7 @@ interface IAppContainer extends ContainerInterface, IContainer {
 	 * @param string $middleWare
 	 * @return boolean
 	 * @since 6.0.0
-	 * @deprecated 20.0.0 use \OCP\AppFramework\Bootstrap\IRegistrationContext::registerMiddleware
+	 * @deprecated 20.0.0 use {@see \OCP\AppFramework\Bootstrap\IRegistrationContext::registerMiddleware()}
 	 */
 	public function registerMiddleWare($middleWare);
 
@@ -51,7 +51,7 @@ interface IAppContainer extends ContainerInterface, IContainer {
 	 *
 	 * @param string $serviceName e.g. 'OCA\Files\Capabilities'
 	 * @since 8.2.0
-	 * @deprecated 20.0.0 use \OCP\AppFramework\Bootstrap\IRegistrationContext::registerCapability
+	 * @deprecated 20.0.0 use {@see \OCP\AppFramework\Bootstrap\IRegistrationContext::registerCapability()}
 	 */
 	public function registerCapability($serviceName);
 }

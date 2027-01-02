@@ -23,7 +23,7 @@ interface IManager {
 	/**
 	 * @return IBackend[]
 	 * @since 14.0.0
-	 * @deprecated 24.0.0 Use isEnabled instead
+	 * @deprecated 24.0.0 Use {@see \OCP\Calendar\Room\IManager::isEnabled()} instead
 	 */
 	public function getBackends():array;
 

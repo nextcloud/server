@@ -47,6 +47,7 @@ class ExiprationNotification extends Command {
 		$maxTime = clone $minTime;
 		$maxTime->setTime(23, 59, 59);
 
+		/** @psalm-suppress InternalMethod */
 		$shares = $this->shareManager->getAllShares();
 
 		$now = $this->time->getDateTime();

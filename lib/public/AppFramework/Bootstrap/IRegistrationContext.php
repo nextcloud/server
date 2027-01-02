@@ -73,7 +73,6 @@ interface IRegistrationContext {
 	 * @param bool $shared If set to true the factory result will be cached otherwise every query will call the factory again
 	 *
 	 * @return void
-	 * @see IContainer::registerService()
 	 *
 	 * @since 20.0.0
 	 */
@@ -96,7 +95,6 @@ interface IRegistrationContext {
 	 * @param mixed $value
 	 *
 	 * @return void
-	 * @see IContainer::registerParameter()
 	 *
 	 * @since 20.0.0
 	 */
@@ -177,7 +175,7 @@ interface IRegistrationContext {
 	 * @return void
 	 *
 	 * @since 20.0.0
-	 * @deprecated 34.0.0 Use registerAlternativeLoginProvider instead.
+	 * @deprecated 34.0.0 Use {@see \OCP\AppFramework\Bootstrap\IRegistrationContext::registerAlternativeLoginProvider()} instead.
 	 */
 	public function registerAlternativeLogin(string $class): void;
 
@@ -381,7 +379,7 @@ interface IRegistrationContext {
 	 * @param string[] $methods
 	 * @return void
 	 * @since 25.0.0
-	 * @deprecated 36.0.0 use \SensitiveParameter attribute instead
+	 * @deprecated 36.0.0 use {@see \SensitiveParameter} attribute instead
 	 */
 	public function registerSensitiveMethods(string $class, array $methods): void;
 
@@ -414,7 +412,7 @@ interface IRegistrationContext {
 	public function registerSystemReportSection(string $sectionClass): void;
 
 	/**
-	 * Register an implementation of \OCP\Settings\IDeclarativeSettings that
+	 * Register an implementation of {@see \OCP\Settings\IDeclarativeSettingsForm} that
 	 * will handle the implementation of declarative settings
 	 *
 	 * @param string $declarativeSettingsClass
@@ -469,7 +467,7 @@ interface IRegistrationContext {
 	public function registerMailProvider(string $class): void;
 
 	/**
-	 * Register an implementation of \OCP\Config\Lexicon\IConfigLexicon that
+	 * Register an implementation of {@see \OCP\Config\Lexicon\ILexicon} that
 	 * will handle the config lexicon
 	 *
 	 * @param string $configLexiconClass
