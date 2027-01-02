@@ -68,7 +68,10 @@ class SignCore extends Command {
 
 		$rsa = RSA::loadPrivateKey($privateKey);
 		$x509 = new X509();
-		$x509->loadX509($keyBundle);
+		if ($x509->loadX509($keyBundle) === false) {
+			$output->writeln(sprintf('Certificate "%s" could not be parsed.', $keyBundlePath));
+			return 1;
+		}
 		$x509->setPrivateKey($rsa);
 
 		try {
