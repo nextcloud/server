@@ -17,10 +17,12 @@ use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\IJobList;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\IL10N;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
 use OCP\L10N\IFactory;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
+use OCP\Notification\AlreadyProcessedException;
 use OCP\Notification\IManager;
 use OCP\Notification\INotification;
 use OCP\Server;
@@ -31,6 +33,9 @@ use Test\TestCase;
 final class NotifierTest extends TestCase {
 	private const SOURCE_USER = 'transfer-source-notifier';
 
+	private IFactory&MockObject $l10nFactory;
+	private IURLGenerator&MockObject $urlGenerator;
+	private IUserManager&MockObject $userManager;
 	private IJobList&MockObject $jobList;
 	private IEventDispatcher&MockObject $eventDispatcher;
 	private TransferOwnershipMapper $mapper;
@@ -48,12 +53,16 @@ final class NotifierTest extends TestCase {
 		$this->mapper = Server::get(TransferOwnershipMapper::class);
 		$this->mapper->deleteBy(['sourceUser' => self::SOURCE_USER]);
 
+		$this->l10nFactory = $this->createMock(IFactory::class);
+		$this->urlGenerator = $this->createMock(IURLGenerator::class);
+		$this->userManager = $this->createMock(IUserManager::class);
+
 		$this->notifier = new Notifier(
-			$this->createMock(IFactory::class),
-			$this->createMock(IURLGenerator::class),
+			$this->l10nFactory,
+			$this->urlGenerator,
 			$this->mapper,
 			$notificationManager,
-			$this->createMock(IUserManager::class),
+			$this->userManager,
 			$this->jobList,
 			$this->createMock(ITimeFactory::class),
 			$this->eventDispatcher,
@@ -102,6 +111,25 @@ final class NotifierTest extends TestCase {
 
 		$this->expectException(DoesNotExistException::class);
 		$this->mapper->getById($transfer->id);
+	}
+
+	public function testPrepareWithDeletedUserThrowsAlreadyProcessed(): void {
+		$this->l10nFactory->method('get')->willReturn($this->createMock(IL10N::class));
+		$this->urlGenerator->method('imagePath')->willReturn('/apps/files/img/folder-move.svg');
+		$this->urlGenerator->method('getAbsoluteURL')->willReturn('https://example.com/folder-move.svg');
+		$this->userManager->method('get')->with('deleted-user')->willReturn(null);
+
+		$notification = $this->createMock(INotification::class);
+		$notification->method('getApp')->willReturn('files');
+		$notification->method('getSubject')->willReturn('transferOwnershipDoneSource');
+		$notification->method('getSubjectParameters')->willReturn([
+			'sourceUser' => self::SOURCE_USER,
+			'targetUser' => 'deleted-user',
+			'nodeName' => 'folder',
+		]);
+
+		$this->expectException(AlreadyProcessedException::class);
+		$this->notifier->prepare($notification, 'en');
 	}
 
 	public function testDismissAcceptedRequestDoesNotLog(): void {
