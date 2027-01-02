@@ -1427,11 +1427,12 @@ class Manager implements IManager {
 		}
 
 		$shares = $provider->getSharedWith($userId, $shareType, $node, $limit, $offset);
+		$disabledAccounts = $node === null ? $this->getDisabledAccounts($shares) : [];
 
 		// remove all shares which are already expired
 		foreach ($shares as $key => $share) {
 			try {
-				$this->checkShare($share, viewer: $userId);
+				$this->checkShare($share, viewer: $userId, disabledAccounts: $disabledAccounts);
 			} catch (ShareNotFound $e) {
 				unset($shares[$key]);
 			}
@@ -1464,16 +1465,15 @@ class Manager implements IManager {
 			$offset,
 		);
 
-		if (\is_array($shares)) {
-			$shares = new ArrayIterator($shares);
-		} elseif (!$shares instanceof \Iterator) {
-			$shares = new \IteratorIterator($shares);
+		if (!\is_array($shares)) {
+			$shares = iterator_to_array($shares, false);
 		}
+		$disabledAccounts = $this->getDisabledAccounts($shares);
 
-		return new \CallbackFilterIterator($shares, function (IShare $share) use ($userId) {
+		return new \CallbackFilterIterator(new ArrayIterator($shares), function (IShare $share) use ($userId, $disabledAccounts) {
 			// remove all shares which are already expired
 			try {
-				$this->checkShare($share, viewer: $userId);
+				$this->checkShare($share, viewer: $userId, disabledAccounts: $disabledAccounts);
 				return true;
 			} catch (ShareNotFound $e) {
 				return false;
@@ -1592,6 +1592,37 @@ class Manager implements IManager {
 	}
 
 	/**
+	 * Look up at once which of the accounts involved in the shares are disabled.
+	 *
+	 * @param IShare[] $shares
+	 * @return array<string, bool> Whether the account is disabled, by user id.
+	 *                             Empty if the accounts are better checked one by one.
+	 */
+	private function getDisabledAccounts(array $shares): array {
+		if (count($shares) < 2 || !$this->hideDisabledUserShares()) {
+			return [];
+		}
+
+		$accounts = [];
+		foreach ($shares as $share) {
+			$accounts[$share->getShareOwner()] = false;
+			$accounts[$share->getSharedBy()] = false;
+		}
+		if (count($accounts) < 2) {
+			return [];
+		}
+
+		foreach ($this->userManager->getDisabledUserIds(array_map(strval(...), array_keys($accounts))) as $uid) {
+			$accounts[$uid] = true;
+		}
+		return $accounts;
+	}
+
+	private function hideDisabledUserShares(): bool {
+		return $this->config->getAppValue('files_sharing', 'hide_disabled_user_shares', 'yes') === 'yes';
+	}
+
+	/**
 	 * Whether a share has to be hidden because one of the accounts involved in it
 	 * is disabled.
 	 *
@@ -1599,9 +1630,10 @@ class Manager implements IManager {
 	 * of the shared item, so that they can still manage or delete it.
 	 *
 	 * @param ?string $viewer Account the share is checked for, if known
+	 * @param array<string, bool> $disabledAccounts Known results of getDisabledAccounts()
 	 */
-	private function isHiddenDisabledUserShare(IShare $share, ?string $viewer = null): bool {
-		if ($this->config->getAppValue('files_sharing', 'hide_disabled_user_shares', 'yes') !== 'yes') {
+	private function isHiddenDisabledUserShare(IShare $share, ?string $viewer = null, array $disabledAccounts = []): bool {
+		if (!$this->hideDisabledUserShares()) {
 			return false;
 		}
 
@@ -1611,8 +1643,7 @@ class Manager implements IManager {
 		}
 
 		foreach ($uids as $uid) {
-			$user = $this->userManager->get($uid);
-			if ($user?->isEnabled() === false) {
+			if ($disabledAccounts[$uid] ?? ($this->userManager->get($uid)?->isEnabled() === false)) {
 				return true;
 			}
 		}
@@ -1625,16 +1656,17 @@ class Manager implements IManager {
 	 *
 	 * @param int &$added If given, will be decremented if the share is deleted
 	 * @param ?string $viewer Account the share is checked for, defaults to the account of the current session
+	 * @param array<string, bool> $disabledAccounts Known results of getDisabledAccounts()
 	 * @throws ShareNotFound
 	 */
-	private function checkShare(IShare $share, int &$added = 1, ?string $viewer = null): void {
+	private function checkShare(IShare $share, int &$added = 1, ?string $viewer = null, array $disabledAccounts = []): void {
 		if ($share->isExpired()) {
 			$this->deleteShare($share);
 			// Remove 1 to added, because this share was deleted
 			$added--;
 			throw new ShareNotFound($this->l->t('The requested share does not exist anymore'));
 		}
-		if ($this->isHiddenDisabledUserShare($share, $viewer ?? $this->userSession->getUser()?->getUID())) {
+		if ($this->isHiddenDisabledUserShare($share, $viewer ?? $this->userSession->getUser()?->getUID(), $disabledAccounts)) {
 			throw new ShareNotFound($this->l->t('The requested share does not exist anymore'));
 		}
 
