@@ -893,7 +893,7 @@ footer {
 
 	&.guest-box {
 		padding: var(--default-grid-baseline) calc(3 * var(--default-grid-baseline));
-		margin-bottom: 1rem;
+		margin-block: 1rem;
 
 		.info {
 			margin: 0;
