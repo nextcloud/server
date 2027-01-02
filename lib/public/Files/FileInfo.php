@@ -154,7 +154,7 @@ interface FileInfo {
 	 * \OCP\Constants::PERMISSION_SHARE
 	 * \OCP\Constants::PERMISSION_ALL
 	 *
-	 * @return int-mask-of<Constants::PERMISSION_*>
+	 * @return int-mask-of<\OCP\Constants::PERMISSION_*>
 	 * @since 7.0.0 - namespace of constants has changed in 8.0.0
 	 */
 	public function getPermissions(): int;

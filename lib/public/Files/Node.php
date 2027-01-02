@@ -159,7 +159,7 @@ interface Node extends FileInfo {
 	 *  - \OCP\Constants::PERMISSION_DELETE
 	 *  - \OCP\Constants::PERMISSION_SHARE
 	 *
-	 * @return int-mask-of<Constants::PERMISSION_*>
+	 * @return int-mask-of<\OCP\Constants::PERMISSION_*>
 	 * @throws InvalidPathException
 	 * @throws NotFoundException
 	 * @since 6.0.0 - namespace of constants has changed in 8.0.0
