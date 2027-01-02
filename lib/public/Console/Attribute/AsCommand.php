@@ -61,9 +61,9 @@ final class AsCommand {
 	/**
 	 * @param string $name The name of the command, used when calling it (i.e. "cache:clear")
 	 * @param string|null $description The description of the command, displayed with the help page
-	 * @param bool $hidden If true, the command won't be shown when listing all the available commands, but it can still be run as any other command
 	 * @param string|null $help The help content of the command, displayed with the help page
 	 * @param string[] $usages The list of usage examples, displayed with the help page
+	 * @param bool $hidden If true, the command won't be shown when listing all the available commands, but it can still be run as any other command
 	 * @param bool $supportsOutputFormat If true, the command can output the result in JSON
 	 * @since 35.0.0
 	 */

@@ -93,7 +93,6 @@ trait CheckServerResponseTrait {
 	 * Run a HTTP request to check header
 	 * @param string $method The HTTP method to use
 	 * @param string $url The absolute path (URL with webroot but without host) to check, can be the output of `IURLGenerator`
-	 * @param bool $isRootRequest If set the webroot is removed from URLs to make the request target the host's root. Example usage are the /.well-known URLs in the root path.
 	 * @param array{ignoreSSL?: bool, httpErrors?: bool, options?: array} $options HTTP client related options, like
 	 *                                                                             [
 	 *                                                                             // Ignore invalid SSL certificates (e.g. self signed)
@@ -103,6 +102,7 @@ trait CheckServerResponseTrait {
 	 *                                                                             // Additional options for the HTTP client (see `IClient`)
 	 *                                                                             'options' => [],
 	 *                                                                             ]
+	 * @param bool $isRootRequest If set the webroot is removed from URLs to make the request target the host's root. Example usage are the /.well-known URLs in the root path.
 	 *
 	 * @return Generator<int, IResponse>
 	 * @since 31.0.0

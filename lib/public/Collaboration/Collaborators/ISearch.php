@@ -46,10 +46,10 @@ interface ISearch {
 	 * @param string $search
 	 * @param list<IShare::TYPE_*> $shareTypes
 	 * @param bool $lookup
-	 * @param int $limit
-	 * @param int $offset
 	 * @param ?string $itemType main identifier of the search to add some additional context (e.g. 'call', 'calendar')
 	 * @param ?string $itemId sub-identifier of the search
+	 * @param int $limit
+	 * @param int $offset
 	 * @return array{array, bool} with two elements, 1st ISearchResult as array, 2nd a bool indicating whether more result are available
 	 * @since 35.0.0
 	 * @throws ContainerExceptionInterface

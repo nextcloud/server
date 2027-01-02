@@ -298,8 +298,8 @@ interface IAppConfig {
 	 * @param string $app id of the app
 	 * @param string $key config key
 	 * @param string $value config value
-	 * @param bool $sensitive if TRUE value will be hidden when listing config values.
 	 * @param bool $lazy set config as lazy loaded
+	 * @param bool $sensitive if TRUE value will be hidden when listing config values.
 	 *
 	 * @return bool TRUE if value was different, therefor updated in database
 	 * @since 29.0.0
@@ -327,8 +327,8 @@ interface IAppConfig {
 	 * @param string $app id of the app
 	 * @param string $key config key
 	 * @param int $value config value
-	 * @param bool $sensitive if TRUE value will be hidden when listing config values.
 	 * @param bool $lazy set config as lazy loaded
+	 * @param bool $sensitive if TRUE value will be hidden when listing config values.
 	 *
 	 * @return bool TRUE if value was different, therefor updated in database
 	 * @since 29.0.0
@@ -351,8 +351,8 @@ interface IAppConfig {
 	 * @param string $app id of the app
 	 * @param string $key config key
 	 * @param float $value config value
-	 * @param bool $sensitive if TRUE value will be hidden when listing config values.
 	 * @param bool $lazy set config as lazy loaded
+	 * @param bool $sensitive if TRUE value will be hidden when listing config values.
 	 *
 	 * @return bool TRUE if value was different, therefor updated in database
 	 * @since 29.0.0
@@ -398,8 +398,8 @@ interface IAppConfig {
 	 * @param string $app id of the app
 	 * @param string $key config key
 	 * @param array $value config value
-	 * @param bool $sensitive if TRUE value will be hidden when listing config values.
 	 * @param bool $lazy set config as lazy loaded
+	 * @param bool $sensitive if TRUE value will be hidden when listing config values.
 	 *
 	 * @return bool TRUE if value was different, therefor updated in database
 	 * @since 29.0.0
@@ -541,8 +541,8 @@ interface IAppConfig {
 	/**
 	 * get multiply values, either the app or key can be used as wildcard by setting it to false
 	 *
-	 * @param string|false $key
 	 * @param string|false $app
+	 * @param string|false $key
 	 *
 	 * @return array|false
 	 * @since 7.0.0
