@@ -9,6 +9,7 @@
 namespace OCA\DAV\Connector\Sabre;
 
 use OC\Files\Filesystem;
+use OC\Files\Mount\HomeMountPoint;
 use OC\Files\View;
 use OCA\DAV\AppInfo\Application;
 use OCA\DAV\Connector\Sabre\Exception\FileLocked;
@@ -24,8 +25,10 @@ use OCP\Files\ForbiddenException;
 use OCP\Files\InvalidPathException;
 use OCP\Files\Mount\IMountManager;
 use OCP\Files\Mount\IMovableMount;
+use OCP\Files\Mount\ISharedMountPoint;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
+use OCP\Files\Storage\ISharedStorage;
 use OCP\Files\StorageNotAvailableException;
 use OCP\IL10N;
 use OCP\IRequest;
@@ -34,6 +37,7 @@ use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
 use OCP\Server;
 use OCP\Share\IManager as IShareManager;
+use OCP\Share\IShare;
 use Psr\Log\LoggerInterface;
 use Sabre\DAV\Exception\BadRequest;
 use Sabre\DAV\Exception\Locked;
@@ -564,7 +568,6 @@ class Directory extends Node implements
 
 			$node = new File($this->fileView, $info, $this->shareManager);
 		}
-		$this->tree?->cacheNode($node);
 
 		// recurse upwards until the root and check for read permissions to keep
 		// ACL checks working in files_accesscontrol
@@ -574,16 +577,39 @@ class Directory extends Node implements
 				// fileView can get the parent info in a cheaper way compared
 				// to the node API
 				/** @psalm-suppress InternalMethod */
-				$info = $this->fileView->getFileInfo($scanPath, false);
-				$directory = new Directory($this->fileView, $info, $this->tree, $this->shareManager);
-				$readable = $directory->getNode()->isReadable();
-				if (!$readable) {
-					throw new \Sabre\DAV\Exception\NotFound('File with name ' . $destinationPath
-						. ' could not be located');
+				$parent = $this->fileView->getFileInfo($scanPath, false);
+				if ($parent === false && $this->isVirtualRoomParent($info, $scanPath)) {
+					continue;
+				}
+				if ($parent === false || !$parent->isReadable()) {
+					throw new NotFound();
 				}
 			}
 		}
 
+		$this->tree?->cacheNode($node);
 		return $node;
+	}
+
+	/** A room share can be mounted below a conversation folder that has no entry in the recipient's home. */
+	private function isVirtualRoomParent(FileInfo $target, string $path): bool {
+		$mount = $target->getMountPoint();
+		if (!$mount instanceof ISharedMountPoint
+			|| dirname($mount->getMountPoint()) !== $this->fileView->getAbsolutePath($path)
+			|| !$this->fileView->getMount($path) instanceof HomeMountPoint
+			|| $this->fileView->file_exists($path) !== false
+			|| !$target->isReadable()) {
+			return false;
+		}
+
+		$storage = $target->getStorage();
+		if (!$storage->instanceOfStorage(ISharedStorage::class)) {
+			return false;
+		}
+
+		/** @var ISharedStorage $storage */
+		$share = $storage->getShare();
+		return $share->getShareType() === IShare::TYPE_ROOM
+			&& ($share->getPermissions() & Constants::PERMISSION_READ) !== 0;
 	}
 }
