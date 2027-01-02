@@ -112,7 +112,7 @@ class Admin implements IDelegatedSettings {
 	#[\Override]
 	public function getAuthorizedAppConfig(): array {
 		return [
-			Application::APP_ID => '/^.*$/',
+			Application::APP_ID => ['/^.*$/'],
 		];
 	}
 }
