@@ -71,7 +71,7 @@
     "@simplewebauthn/browser": "^14.2.0",
     "@vueuse/core": "^15.1.0",
     "@vueuse/integrations": "^15.1.0",
-    "browserslist-useragent-regexp": "^5.0.0",
+    "browserslist-useragent-regexp": "^5.0.1",
     "color": "^5.0.3",
     "core-js": "^3.52.0",
     "cropperjs": "^2.3.1",
