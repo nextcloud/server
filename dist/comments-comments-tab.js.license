@@ -314,7 +314,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 5.12.0
 	- license: MIT
 - webpack
-	- version: 5.113.0
+	- version: 5.114.2
 	- license: MIT
 - xml-naming
 	- version: 0.3.0

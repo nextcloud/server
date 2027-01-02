@@ -371,7 +371,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 6.0.1
 	- license: BSD-2-Clause
 - webpack
-	- version: 5.113.0
+	- version: 5.114.2
 	- license: MIT
 - xml-naming
 	- version: 0.3.0
