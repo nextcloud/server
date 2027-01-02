@@ -114,7 +114,7 @@ class SwiftFactory {
 			$this->params['tenantName'] = $this->params['tenant'];
 		}
 		if (isset($this->params['domain'])) {
-			$this->params['scope']['project']['name'] = $this->params['tenant'];
+			$this->params['scope']['project']['name'] = $this->params['tenantName'];
 			$this->params['scope']['project']['domain']['name'] = $this->params['domain'];
 		}
 		$this->params = array_merge(self::DEFAULT_OPTIONS, $this->params);
