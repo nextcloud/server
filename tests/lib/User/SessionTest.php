@@ -51,7 +51,6 @@ use Test\TestCase;
 use function array_diff;
 use function get_class_methods;
 
-#[Group(name: 'DB')]
 class SessionTest extends TestCase {
 	private ITimeFactory&MockObject $timeFactory;
 	private IProvider&MockObject $tokenProvider;
@@ -114,6 +113,7 @@ class SessionTest extends TestCase {
 		];
 	}
 
+	#[Group(name: 'DB')]
 	#[DataProvider(methodName: 'isLoggedInData')]
 	public function testIsLoggedIn($isLoggedIn): void {
 		$session = $this->createMock(Memory::class);

@@ -9,6 +9,7 @@
 namespace OC\Group;
 
 use OC\Hooks\PublicEmitter;
+use OC\Lockdown\LockdownManager;
 use OC\Settings\AuthorizedGroupMapper;
 use OC\SubAdmin;
 use OCA\Settings\Settings\Admin\Users;
@@ -19,7 +20,6 @@ use OCP\Group\Backend\IGroupDetailsBackend;
 use OCP\Group\Events\BeforeGroupCreatedEvent;
 use OCP\Group\Events\GroupCreatedEvent;
 use OCP\GroupInterface;
-use OCP\ICacheFactory;
 use OCP\IDBConnection;
 use OCP\IGroup;
 use OCP\IGroupManager;
@@ -48,19 +48,17 @@ class Manager extends PublicEmitter implements IGroupManager {
 	/** @var array<string, list<string>> */
 	private array $cachedUserGroups = [];
 	private ?SubAdmin $subAdmin = null;
-	private DisplayNameCache $displayNameCache;
 	private const int MAX_GROUP_LENGTH = 255;
 
 	public function __construct(
 		private \OC\User\Manager $userManager,
 		private IEventDispatcher $dispatcher,
 		private LoggerInterface $logger,
-		ICacheFactory $cacheFactory,
+		private DisplayNameCache $displayNameCache,
 		private IRemoteAddress $remoteAddress,
 		private IUserSession $userSession,
+		private LockdownManager $lockdownManager,
 	) {
-		$this->displayNameCache = new DisplayNameCache($cacheFactory, $this);
-
 		$this->listen('\OC\Group', 'preDelete', function (IGroup $group): void {
 			unset($this->cachedGroups[$group->getGID()]);
 			$this->cachedUserGroups = [];
@@ -316,8 +314,8 @@ class Manager extends PublicEmitter implements IGroupManager {
 	 */
 	#[\Override]
 	public function isAdmin($userId) {
-		if (!$this->remoteAddress->allowsAdminActions()
-			&& ($userId === $this->userSession->getUser()?->getUID())) {
+		if ($userId === $this->userSession->getUser()?->getUID()
+			&& (!$this->remoteAddress->allowsAdminActions() || $this->lockdownManager->isScoped())) {
 			return false;
 		}
 

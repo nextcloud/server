@@ -49,7 +49,7 @@ class Util {
 	 * get the current installed version of Nextcloud
 	 * @return array
 	 * @since 4.0.0
-	 * @deprecated 31.0.0 Use \OCP\ServerVersion::getVersion
+	 * @deprecated 31.0.0 Use {@see \OCP\ServerVersion::getVersion()}
 	 */
 	public static function getVersion() {
 		return Server::get(ServerVersion::class)->getVersion();
@@ -72,7 +72,7 @@ class Util {
 	 * Set current update channel
 	 * @param string $channel
 	 * @since 8.1.0
-	 * @deprecated 33.0.0 Use \OCP\ServerVersion::setChannel
+	 * @deprecated 33.0.0 Use {@see \OCP\ServerVersion::setChannel()}
 	 */
 	public static function setChannel($channel) {
 		Server::get(IConfig::class)->setSystemValue('updater.release.channel', $channel);
@@ -82,7 +82,7 @@ class Util {
 	 * Get current update channel
 	 * @return string
 	 * @since 8.1.0
-	 * @deprecated 31.0.0 Use \OCP\ServerVersion::getChannel
+	 * @deprecated 31.0.0 Use {@see \OCP\ServerVersion::getChannel()}
 	 */
 	public static function getChannel() {
 		return Server::get(ServerVersion::class)->getChannel();
@@ -131,6 +131,9 @@ class Util {
 		}
 
 		self::$scriptsInit[] = $path;
+		if (!empty($application)) {
+			self::addScriptStyleSlot($path);
+		}
 	}
 
 	/**
@@ -170,6 +173,20 @@ class Util {
 		} else {
 			self::$scripts[$application][] = $path;
 		}
+
+		if (!empty($application) && $file !== null) {
+			self::addScriptStyleSlot($path);
+		}
+	}
+
+	/**
+	 * Reserve the position of a script's stylesheets in the style list: the
+	 * stylesheets of its build manifest entry are emitted there.
+	 */
+	private static function addScriptStyleSlot(string $path): void {
+		if (!in_array($path, \OC_Util::$styles, true)) {
+			\OC_Util::$styles[] = $path;
+		}
 	}
 
 	/**
@@ -201,6 +218,7 @@ class Util {
 	 */
 	private static function scriptOrderValue(string $name): int {
 		return match($name) {
+			'core/js/initial-state' => 3, // provides window._nc_initial_state which every other script may read
 			'core/js/main' => 2,
 			default => str_starts_with($name, 'core/l10n/')
 				? 1 // core translations have to be loaded directly after core-main
@@ -253,7 +271,7 @@ class Util {
 	 *                    The value of $args will be urlencoded
 	 * @return string the url
 	 * @since 4.0.0 - parameter $args was added in 4.5.0
-	 * @deprecated 34.0.0 Use IUrlGenerator::getAbsoluteUrl and IUrlGenerator::linkTo
+	 * @deprecated 34.0.0 Use {@see \OCP\IURLGenerator::getAbsoluteURL()} and {@see \OCP\IURLGenerator::linkTo()}
 	 */
 	public static function linkToAbsolute($app, $file, $args = []) {
 		$urlGenerator = Server::get(IURLGenerator::class);
@@ -266,7 +284,7 @@ class Util {
 	 * @param string $service id
 	 * @return string the url
 	 * @since 4.0.0
-	 * @deprecated 34.0.0 Use IURlGenerator::linkToRemote
+	 * @deprecated 34.0.0 Use {@see \OCP\IURLGenerator::linkToRemote()}
 	 */
 	public static function linkToRemote(string $service): string {
 		$urlGenerator = Server::get(IURLGenerator::class);
@@ -417,7 +435,7 @@ class Util {
 	 *
 	 * TODO: write example
 	 * @since 4.0.0
-	 * @deprecated 21.0.0 use \OCP\EventDispatcher\IEventDispatcher::addListener
+	 * @deprecated 21.0.0 use {@see \OCP\EventDispatcher\IEventDispatcher::addListener()}
 	 */
 	public static function connectHook($signalClass, $signalName, $slotClass, $slotName) {
 		return \OC_Hook::connect($signalClass, $signalName, $slotClass, $slotName);
@@ -432,7 +450,7 @@ class Util {
 	 *
 	 * TODO: write example
 	 * @since 4.0.0
-	 * @deprecated 21.0.0 use \OCP\EventDispatcher\IEventDispatcher::dispatchTypedEvent
+	 * @deprecated 21.0.0 use {@see \OCP\EventDispatcher\IEventDispatcher::dispatchTyped()}
 	 */
 	public static function emitHook($signalclass, $signalname, $params = []) {
 		return \OC_Hook::emit($signalclass, $signalname, $params);
@@ -441,7 +459,7 @@ class Util {
 	/**
 	 * Register an get/post call. This is important to prevent CSRF attacks
 	 * @since 4.5.0
-	 * @deprecated 32.0.0 directly use CsrfTokenManager instead
+	 * @deprecated 32.0.0 directly use {@see \OC\Security\CSRF\CsrfTokenManager} instead
 	 */
 	public static function callRegister() {
 		return Server::get(CsrfTokenManager::class)->getToken()->getEncryptedValue();
@@ -568,7 +586,7 @@ class Util {
 	 * @param bool $checkGroupMembership Check group membership exclusion
 	 * @return boolean
 	 * @since 7.0.0
-	 * @deprecated 34.0.0 use OCP\Share\IManager's shareApiLinkEnforcePassword directly
+	 * @deprecated 34.0.0 use {@see \OCP\Share\IManager::shareApiLinkEnforcePassword()} directly
 	 */
 	public static function isPublicLinkPasswordRequired(bool $checkGroupMembership = true) {
 		$shareManager = Server::get(\OCP\Share\IManager::class);
@@ -580,7 +598,7 @@ class Util {
 	 *
 	 * @return boolean
 	 * @since 8.0.0
-	 * @deprecated 34.0.0 use OCP\Share\IManager's shareApiLinkDefaultExpireDateEnforced directly
+	 * @deprecated 34.0.0 use {@see \OCP\Share\IManager::shareApiLinkDefaultExpireDateEnforced()} directly
 	 */
 	public static function isDefaultExpireDateEnforced() {
 		$shareManager = Server::get(\OCP\Share\IManager::class);

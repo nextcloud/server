@@ -10,7 +10,7 @@ namespace OCA\Files_Trashbin\Tests\Command;
 use OC\Files\SetupManager;
 use OCA\Files_Trashbin\Command\ExpireTrash;
 use OCA\Files_Trashbin\Expiration;
-use OCA\Files_Trashbin\Helper;
+use OCA\Files_Trashbin\Tests\RefreshTrashbinTrait;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
@@ -36,6 +36,7 @@ use Test\Traits\UserTrait;
 #[Group(name: 'DB')]
 class ExpireTrashTest extends TestCase {
 	use UserTrait;
+	use RefreshTrashbinTrait;
 
 	private Expiration $expiration;
 	private Folder $userFolder;
@@ -47,6 +48,7 @@ class ExpireTrashTest extends TestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
+		$this->refreshTrashbin();
 
 		$this->config = Server::get(IConfig::class);
 		$this->timeFactory = $this->createMock(ITimeFactory::class);
@@ -71,6 +73,7 @@ class ExpireTrashTest extends TestCase {
 		}
 
 		$this->invokePrivate($this->expiration, 'timeFactory', [Server::get(ITimeFactory::class)]);
+		$this->restoreTrashbin();
 		parent::tearDown();
 	}
 
@@ -96,13 +99,13 @@ class ExpireTrashTest extends TestCase {
 			->put('files_trashbin', ['size' => $fileSize, 'unencrypted_size' => $fileSize]);
 
 		$userId = $this->user->getUID();
-		$trashFiles = Helper::getTrashFiles('/', $userId);
+		$trashFiles = $this->trashListing->getTrashFiles('/', $userId);
 		$this->assertEquals(1, count($trashFiles));
 
 		$this->logger->expects($this->never())->method('error');
 		$this->assertSame(0, $this->executeCommand([$userId]));
 
-		$trashFiles = Helper::getTrashFiles('/', $userId);
+		$trashFiles = $this->trashListing->getTrashFiles('/', $userId);
 		$this->assertEquals($shouldExpire ? 0 : 1, count($trashFiles));
 	}
 
@@ -121,6 +124,30 @@ class ExpireTrashTest extends TestCase {
 		$this->assertSame(0, $this->executeCommand([$this->user->getUID(), $this->user->getUID()]));
 	}
 
+	public function testFreeSpaceOfTheExpiredUserIsUsed(): void {
+		$this->expiration->setRetentionObligation('auto');
+		$this->user->setQuota('none');
+		$this->userFolder->newFile('foo.txt', 'foo');
+		$this->userFolder->get('foo.txt')->delete();
+
+		// the logged in user has no free space left
+		$otherId = self::getUniqueID('other');
+		$this->createUser($otherId, $otherId);
+		$other = $this->userManager->get($otherId);
+		try {
+			$other->setQuota('20 B');
+			$this->loginAsUser($otherId);
+			Server::get(IRootFolder::class)->getUserFolder($otherId)->newFile('full.txt', str_repeat('a', 20));
+
+			$this->logger->expects($this->never())->method('error');
+			$this->assertSame(0, $this->executeCommand([$this->user->getUID()]));
+		} finally {
+			$other->delete();
+		}
+
+		$this->assertCount(1, $this->trashListing->getTrashFiles('/', $this->user->getUID()));
+	}
+
 	private function executeCommand(array $userIds): int {
 		$input = $this->createMock(InputInterface::class);
 		$input->method('getArgument')->with('user_id')->willReturn($userIds);
@@ -131,6 +158,7 @@ class ExpireTrashTest extends TestCase {
 			Server::get(SetupManager::class),
 			Server::get(IRootFolder::class),
 			$this->logger,
+			$this->trashbin,
 		);
 
 		return $this->invokePrivate($command, 'execute', [$input, $this->createMock(OutputInterface::class)]);

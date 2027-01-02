@@ -333,7 +333,11 @@ class AllConfig implements IConfig {
 		$result = [];
 		foreach ($values as $app => $list) {
 			foreach ($list as $key => $value) {
-				$result[$app][$key] = (string)$value;
+				$result[$app][$key] = match (true) {
+					is_array($value) => json_encode($value, JSON_THROW_ON_ERROR),
+					is_bool($value) => $value ? '1' : '0',
+					default => (string)$value,
+				};
 			}
 		}
 		return $result;

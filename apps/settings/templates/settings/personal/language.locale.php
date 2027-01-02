@@ -6,6 +6,5 @@
  */
 
 \OCP\Util::addScript('settings', 'personal-language-locale');
-\OCP\Util::addStyle('settings', 'personal-language-locale');
 ?>
 <div id="language-locale-settings"></div>

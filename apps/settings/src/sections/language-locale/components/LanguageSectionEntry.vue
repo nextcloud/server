@@ -71,7 +71,7 @@ async function onLanguageChange(newLanguage: LanguageOption) {
 
 		<NcFormBoxButton
 			:label="t('settings', 'Help translate')"
-			href="https://explore.transifex.com/nextcloud/"
+			href="https://nextcloud.com/translation/"
 			target="_blank">
 			<template #icon>
 				<OpenInNew :size="20" />

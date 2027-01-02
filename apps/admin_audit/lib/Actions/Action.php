@@ -21,6 +21,7 @@ use OCP\Files\NotFoundException;
 use OCP\Files\Storage\ISharedStorage;
 use OCP\Files\Storage\IStorage;
 use OCP\IConfig;
+use OCP\IUserSession;
 use OCP\Server;
 
 class Action {
@@ -49,6 +50,10 @@ class Action {
 		$baseContext = ['app' => 'admin_audit'];
 		if ($operation !== null) {
 			$baseContext['operation'] = $operation instanceof Operation ? $operation->value : $operation;
+		}
+
+		if (\OCP\Server::get(IUserSession::class)->getImpersonatingUserID() !== null) {
+			$baseContext['impersonator'] = \OCP\Server::get(IUserSession::class)->getImpersonatingUserID();
 		}
 
 		foreach ($elements as $element) {

@@ -198,7 +198,7 @@ class Entry {
 	/**
 	 * returns if config key is set as lazy
 	 *
-	 * @see IAppConfig for details on lazy config values
+	 * @see \OCP\IAppConfig for details on lazy config values
 	 * @return bool TRUE if config value is lazy
 	 * @since 32.0.0
 	 */
@@ -209,7 +209,7 @@ class Entry {
 	/**
 	 * returns flags
 	 *
-	 * @see IAppConfig for details on sensitive config values
+	 * @see \OCP\IAppConfig for details on sensitive config values
 	 * @return int bitflag about the config value
 	 * @since 32.0.0
 	 */

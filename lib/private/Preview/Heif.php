@@ -110,18 +110,19 @@ abstract class Heif extends ProviderV2 {
 	 */
 	private function getResizedPreview($tmpPath, $maxX, $maxY) {
 		$bp = new \Imagick();
+		$format = $this->getFormatHint($tmpPath);
 
-		// Force ImageMagick to only accept HEIF images (HEIC or AVIF) instead of
-		// letting it guess the format, so disguised files (e.g. SVG) are rejected
-		// before any delegate is invoked.
-		$bp->pingImage($this->formatHint() . ':' . $tmpPath . '[0]');
+		// Force ImageMagick to only accept HEIF images (HEIC or AVIF), or JPEG
+		// detected by its signature, instead of letting it guess the format, so
+		// disguised files (e.g. SVG) are rejected before any delegate is invoked.
+		$bp->pingImage($format . ':' . $tmpPath . '[0]');
 		$mimeType = $bp->getImageMimeType();
-		if (!preg_match('/^image\/(x-)?(hei(f|c)|avif)$/', $mimeType)) {
+		if (!preg_match('/^image\/(x-)?(jpeg|hei(f|c)|avif)$/', $mimeType)) {
 			throw new \Exception('File mime type does not match the preview provider: ' . $mimeType);
 		}
 
 		// Layer 0 contains either the bitmap or a flat representation of all vector layers
-		$bp->readImage($this->formatHint() . ':' . $tmpPath . '[0]');
+		$bp->readImage($format . ':' . $tmpPath . '[0]');
 
 		// Fix orientation from EXIF
 		$bp->autoOrient();
@@ -131,6 +132,15 @@ abstract class Heif extends ProviderV2 {
 		$bp = $this->resize($bp, $maxX, $maxY);
 
 		return $bp;
+	}
+
+	/**
+	 * Some clients upload JPEGs under a HEIC name, which the HEIC decoder
+	 * refuses: read those as JPEG, still naming the decoder for ImageMagick.
+	 */
+	private function getFormatHint(string $tmpPath): string {
+		$firstBytes = file_get_contents($tmpPath, false, null, 0, 3);
+		return $firstBytes === "\xFF\xD8\xFF" ? 'jpeg' : $this->formatHint();
 	}
 
 	/**

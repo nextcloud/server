@@ -30,7 +30,7 @@ vi.mock('@nextcloud/password-confirmation', () => ({
 	confirmPassword: vi.fn(),
 	PwdConfirmationMode: { Lax: 'lax', Strict: 'strict' },
 }))
-vi.mock('@nextcloud/vue', () => ({ spawnDialog: vi.fn() }))
+vi.mock('@nextcloud/vue/functions/dialog', () => ({ spawnDialog: vi.fn() }))
 vi.mock('../components/DaemonSelectionDialog/DaemonSelectionDialog.vue', () => ({ default: {} }))
 vi.mock('../service/rebuild-navigation.ts', () => ({ rebuildNavigation: vi.fn() }))
 vi.mock('./pinia.ts', () => ({ pinia: undefined }))

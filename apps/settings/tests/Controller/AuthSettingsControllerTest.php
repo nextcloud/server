@@ -11,12 +11,14 @@ namespace Test\Settings\Controller;
 use OC\AppFramework\Http;
 use OC\Authentication\Exceptions\ExpiredTokenException;
 use OC\Authentication\Exceptions\InvalidTokenException;
+use OC\Authentication\Exceptions\TokenMaxLifetimeExpiredException;
 use OC\Authentication\Token\GrantableApps;
 use OC\Authentication\Token\IProvider;
 use OC\Authentication\Token\IToken;
 use OC\Authentication\Token\IWipeableToken;
 use OC\Authentication\Token\PublicKeyToken;
 use OC\Authentication\Token\RemoteWipe;
+use OC\Authentication\Token\TokenOrigin;
 use OC\Authentication\Token\TokenScopes;
 use OCA\Files\TokenScopes as FilesTokenScopes;
 use OCA\Files_Sharing\TokenScopes as SharingTokenScopes;
@@ -27,6 +29,7 @@ use OCP\Activity\IManager;
 use OCP\AppFramework\Http\Attribute\PasswordConfirmationRequired;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Services\IAppConfig;
+use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Authentication\Exceptions\WipeTokenException;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IConfig;
@@ -55,6 +58,7 @@ class AuthSettingsControllerTest extends TestCase {
 	private IEventDispatcher&MockObject $eventDispatcher;
 	private GrantableApps&MockObject $grantableApps;
 	private string $uid = 'jane';
+	private int $now = 1800000000;
 	private AuthSettingsController $controller;
 
 	protected function setUp(): void {
@@ -76,6 +80,8 @@ class AuthSettingsControllerTest extends TestCase {
 
 		$this->grantableApps = $this->createMock(GrantableApps::class);
 		$this->grantableApps->method('getAppIds')->willReturn(['deck']);
+		$timeFactory = $this->createMock(ITimeFactory::class);
+		$timeFactory->method('getTime')->willReturn($this->now);
 		$this->controller = new AuthSettingsController(
 			'core',
 			$this->request,
@@ -93,6 +99,7 @@ class AuthSettingsControllerTest extends TestCase {
 			new TokenScopes(),
 			$this->eventDispatcher,
 			$this->grantableApps,
+			$timeFactory,
 		);
 	}
 
@@ -135,7 +142,7 @@ class AuthSettingsControllerTest extends TestCase {
 
 		$this->tokenProvider->expects($this->once())
 			->method('generateToken')
-			->with($newToken, $this->uid, 'User13', $password, $expectedName, IToken::PERMANENT_TOKEN)
+			->with($newToken, $this->uid, 'User13', $password, $expectedName, IToken::PERMANENT_TOKEN, IToken::DO_NOT_REMEMBER, null, null, TokenOrigin::AppPassword)
 			->willReturn($deviceToken);
 
 		$deviceToken->expects($this->once())
@@ -146,7 +153,7 @@ class AuthSettingsControllerTest extends TestCase {
 		$deviceToken->method('getName')->willReturn($name);
 
 		$this->mockActivityManager();
-		$this->expectAuditEvent('auth.app_password.created', ['tokenId' => 7, 'tokenName' => $name], 'App password with ID "%s" and name "%s" was created');
+		$this->expectAuditEvent('auth.app_password.created', ['tokenId' => 7, 'tokenName' => $name, 'expires' => 'never'], 'App password with ID "%s" and name "%s" was created, expires: %s');
 
 		$expected = [
 			'token' => $newToken,
@@ -157,6 +164,62 @@ class AuthSettingsControllerTest extends TestCase {
 		$response = $this->controller->create($name);
 		$this->assertInstanceOf(JSONResponse::class, $response);
 		$this->assertEquals($expected, $response->getData());
+	}
+
+	public static function dataCreateWithExpiry(): array {
+		$now = 1800000000;
+		return [
+			'no cap' => [null, $now + 30 * 86400],
+			'cap later than the choice' => [$now + 90 * 86400, $now + 30 * 86400],
+			'cap earlier than the choice' => [$now + 10 * 86400, $now + 10 * 86400],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataCreateWithExpiry')]
+	public function testCreateWithExpiry(?int $cap, int $expected): void {
+		$this->mockSessionForCreate();
+		$deviceToken = new PublicKeyToken();
+		$deviceToken->setId(7);
+		$deviceToken->setName('CI');
+		$deviceToken->setMaxExpires($cap);
+		$this->tokenProvider->method('generateToken')->willReturn($deviceToken);
+		$this->tokenProvider->expects($cap === $expected ? $this->never() : $this->once())
+			->method('updateToken')
+			->with($deviceToken);
+		$this->mockActivityManager();
+		$this->expectAuditEvent('auth.app_password.created', ['tokenId' => 7, 'tokenName' => 'CI', 'expires' => date('c', $expected)], 'App password with ID "%s" and name "%s" was created, expires: %s');
+
+		$response = $this->controller->create('CI', expiresInDays: 30);
+
+		$this->assertSame(Http::STATUS_OK, $response->getStatus());
+		$this->assertSame($expected, $deviceToken->getMaxExpires());
+		$this->assertSame($expected, $response->getData()['deviceToken']['maxExpires']);
+	}
+
+	public static function dataInvalidExpiry(): array {
+		return [[7], [0]];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataInvalidExpiry')]
+	public function testCreateRefusesOtherExpiries(int $days): void {
+		$this->mockSessionForCreate();
+		$this->tokenProvider->expects($this->never())
+			->method('generateToken');
+
+		$this->assertSame(Http::STATUS_BAD_REQUEST, $this->controller->create('CI', expiresInDays: $days)->getStatus());
+	}
+
+	public function testCreateQrCodeLoginIgnoresExpiry(): void {
+		$this->mockSessionForCreate();
+		$deviceToken = new PublicKeyToken();
+		$deviceToken->setId(7);
+		$this->tokenProvider->method('generateToken')->willReturn($deviceToken);
+		$this->tokenProvider->expects($this->never())
+			->method('updateToken');
+		$this->mockActivityManager();
+
+		$this->assertSame(Http::STATUS_OK, $this->controller->create(qrcodeLogin: true, expiresInDays: 7)->getStatus());
+		$this->assertNull($deviceToken->getMaxExpires());
 	}
 
 	public static function dataCreateWithScopes(): array {
@@ -176,7 +239,7 @@ class AuthSettingsControllerTest extends TestCase {
 		$deviceToken->method('jsonSerialize')->willReturn([]);
 		$this->tokenProvider->expects($this->once())
 			->method('generateToken')
-			->with($this->anything(), $this->uid, 'User13', '123456', 'Nexus 4', IToken::PERMANENT_TOKEN, IToken::DO_NOT_REMEMBER, $expectedScope)
+			->with($this->anything(), $this->uid, 'User13', '123456', 'Nexus 4', IToken::PERMANENT_TOKEN, IToken::DO_NOT_REMEMBER, $expectedScope, null, TokenOrigin::AppPassword)
 			->willReturn($deviceToken);
 		$this->mockActivityManager();
 
@@ -813,6 +876,133 @@ class AuthSettingsControllerTest extends TestCase {
 
 		$response = $this->controller->update($tokenId, [TokenScopes::KEY => [FilesTokenScopes::FILES_WRITE]], 'Renamed');
 		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+	}
+
+	public function testRegenerate(): void {
+		$this->mockSessionForCreate();
+		$scope = [IToken::SCOPE_FILESYSTEM => false, TokenScopes::KEY => ['dav:calendar:read']];
+		$oldToken = $this->mockAuthToken(42);
+		$oldToken->method('getUID')->willReturn($this->uid);
+		$oldToken->method('getName')->willReturn('Thunderbird calendar');
+		$oldToken->method('getScopeAsArray')->willReturn($scope);
+		$oldToken->method('__call')->willReturnCallback(fn (string $method) => $method === 'getOrigin' ? TokenOrigin::AppPassword->value : null);
+		$this->mockGetTokenById(42, $oldToken);
+
+		$newToken = $this->mockAuthToken(43);
+		$newToken->method('getName')->willReturn('Thunderbird calendar');
+		$newToken->method('jsonSerialize')->willReturn(['id' => 43]);
+		$this->tokenProvider->expects($this->once())
+			->method('generateToken')
+			->with('XXXXX-XXXXX-XXXXX-XXXXX-XXXXX', $this->uid, 'User13', '123456', 'Thunderbird calendar', IToken::PERMANENT_TOKEN, IToken::DO_NOT_REMEMBER, $scope, null, TokenOrigin::AppPassword)
+			->willReturn($newToken);
+		$this->tokenProvider->expects($this->once())
+			->method('invalidateTokenById')
+			->with($this->uid, 42);
+
+		$this->mockActivityManager(Provider::APP_TOKEN_REGENERATED);
+		$this->expectAuditEvent('auth.app_password.regenerated', ['tokenId' => 42, 'newTokenId' => 43, 'expires' => 'never'], 'App password with ID "%s" was regenerated as ID "%s", expires: %s');
+
+		$response = $this->controller->regenerate(42);
+		$this->assertSame([
+			'token' => 'XXXXX-XXXXX-XXXXX-XXXXX-XXXXX',
+			'loginName' => 'User13',
+			'deviceToken' => ['id' => 43, 'canDelete' => true, 'canRename' => true],
+		], $response->getData());
+	}
+
+	public function testRegenerateExpiredToken(): void {
+		$this->mockSessionForCreate();
+		$oldToken = $this->mockAuthToken(42);
+		$oldToken->method('getUID')->willReturn($this->uid);
+		$oldToken->method('getScopeAsArray')->willReturn([]);
+		$this->tokenProvider->method('getTokenById')
+			->willThrowException(new TokenMaxLifetimeExpiredException($oldToken));
+		$newToken = $this->mockAuthToken(43);
+		$newToken->method('jsonSerialize')->willReturn([]);
+		$this->tokenProvider->expects($this->once())
+			->method('generateToken')
+			->willReturn($newToken);
+		$this->tokenProvider->expects($this->once())
+			->method('invalidateTokenById')
+			->with($this->uid, 42);
+
+		$this->assertSame(Http::STATUS_OK, $this->controller->regenerate(42)->getStatus());
+	}
+
+	public static function dataRegenerateRefused(): array {
+		return [
+			'session token' => [IToken::TEMPORARY_TOKEN, 'jane', Http::STATUS_BAD_REQUEST],
+			'token of another user' => [IToken::PERMANENT_TOKEN, 'foobar', Http::STATUS_NOT_FOUND],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataRegenerateRefused')]
+	public function testRegenerateRefused(int $type, string $uid, int $status): void {
+		$this->mockSessionForCreate();
+		$token = $this->mockAuthToken(42, $type);
+		$token->method('getUID')->willReturn($uid);
+		$this->mockGetTokenById(42, $token);
+		$this->tokenProvider->expects($this->never())
+			->method('generateToken');
+		$this->tokenProvider->expects($this->never())
+			->method('invalidateTokenById');
+
+		$this->assertSame($status, $this->controller->regenerate(42)->getStatus());
+	}
+
+	public function testRegenerateWithExpiry(): void {
+		$this->mockSessionForCreate();
+		$oldToken = $this->mockAuthToken(42);
+		$oldToken->method('getUID')->willReturn($this->uid);
+		$oldToken->method('getScopeAsArray')->willReturn([]);
+		$this->mockGetTokenById(42, $oldToken);
+		$newToken = new PublicKeyToken();
+		$newToken->setId(43);
+		$this->tokenProvider->method('generateToken')->willReturn($newToken);
+		$this->tokenProvider->expects($this->once())
+			->method('updateToken')
+			->with($newToken);
+		$this->mockActivityManager(Provider::APP_TOKEN_REGENERATED);
+		$expires = $this->now + 90 * 86400;
+		$this->expectAuditEvent('auth.app_password.regenerated', ['tokenId' => 42, 'newTokenId' => 43, 'expires' => date('c', $expires)], 'App password with ID "%s" was regenerated as ID "%s", expires: %s');
+
+		$response = $this->controller->regenerate(42, 90);
+
+		$this->assertSame(Http::STATUS_OK, $response->getStatus());
+		$this->assertSame($expires, $response->getData()['deviceToken']['maxExpires']);
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataInvalidExpiry')]
+	public function testRegenerateRefusesOtherExpiries(int $days): void {
+		$this->mockSessionForCreate();
+		$this->tokenProvider->expects($this->never())
+			->method('generateToken');
+		$this->tokenProvider->expects($this->never())
+			->method('invalidateTokenById');
+
+		$this->assertSame(Http::STATUS_BAD_REQUEST, $this->controller->regenerate(42, $days)->getStatus());
+	}
+
+	public function testRegenerateRefusedOrigin(): void {
+		$this->mockSessionForCreate();
+		$token = $this->mockAuthToken(42);
+		$token->method('getUID')->willReturn($this->uid);
+		$token->method('__call')->willReturnCallback(fn (string $method) => $method === 'getOrigin' ? TokenOrigin::Client->value : null);
+		$this->mockGetTokenById(42, $token);
+		$this->tokenProvider->expects($this->never())
+			->method('generateToken');
+		$this->tokenProvider->expects($this->never())
+			->method('invalidateTokenById');
+
+		$this->assertSame(Http::STATUS_BAD_REQUEST, $this->controller->regenerate(42)->getStatus());
+	}
+
+	public function testRegenerateRequiresStrictPasswordConfirmation(): void {
+		$attributes = (new \ReflectionMethod(AuthSettingsController::class, 'regenerate'))
+			->getAttributes(PasswordConfirmationRequired::class);
+
+		$this->assertCount(1, $attributes);
+		$this->assertTrue($attributes[0]->newInstance()->getStrict());
 	}
 
 	public function testUpdateRequiresStrictPasswordConfirmation(): void {

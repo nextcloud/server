@@ -9,7 +9,10 @@ declare(strict_types=1);
 
 namespace OCA\OAuth2\Controller;
 
+use OC\Authentication\Exceptions\TokenMaxLifetimeExpiredException;
 use OC\Authentication\Token\IProvider as TokenProvider;
+use OC\Authentication\Token\PublicKeyToken;
+use OC\Authentication\Token\TokenOrigin;
 use OCA\OAuth2\Db\AccessTokenMapper;
 use OCA\OAuth2\Db\ClientMapper;
 use OCA\OAuth2\Exceptions\AccessTokenNotFoundException;
@@ -44,6 +47,8 @@ final class OauthApiController extends Controller {
 	// the authorization code expires after 10 minutes
 	public const int AUTHORIZATION_CODE_EXPIRES_AFTER = 10 * 60;
 
+	private const string PKCE_STRING_PATTERN = '/^[A-Za-z0-9._~-]{43,128}$/D';
+
 	public function __construct(
 		string $appName,
 		IRequest $request,
@@ -72,6 +77,7 @@ final class OauthApiController extends Controller {
 	 * @param ?string $refresh_token Refresh token
 	 * @param ?string $client_id Client ID
 	 * @param ?string $client_secret Client secret
+	 * @param ?string $code_verifier PKCE code verifier in RFC 7636 format (required if code_challenge was provided, rejected otherwise)
 	 * @throws Exception
 	 * @return JSONResponse<Http::STATUS_OK, array{access_token: string, token_type: string, expires_in: int, refresh_token: string, user_id: string, "x.nc-gss.secondary_url"?: ?string}, array{}>|JSONResponse<Http::STATUS_BAD_REQUEST, array{error: string}, array{}>
 	 *
@@ -84,6 +90,7 @@ final class OauthApiController extends Controller {
 	public function getToken(
 		string $grant_type, ?string $code, ?string $refresh_token,
 		?string $client_id, ?string $client_secret,
+		?string $code_verifier = null,
 	): JSONResponse {
 
 		// We only handle two types
@@ -193,11 +200,57 @@ final class OauthApiController extends Controller {
 			return $response;
 		}
 
+		if ($grant_type === 'authorization_code') {
+			// Verify the PKCE code verifier only for an authenticated client, so the answer says nothing to anybody else
+			$codeChallenge = $accessToken->codeChallenge;
+			if ($codeChallenge !== null && $codeChallenge !== '') {
+				if ($code_verifier === null || $code_verifier === '') {
+					$response = new JSONResponse([
+						'error' => 'invalid_request',
+					], Http::STATUS_BAD_REQUEST);
+					$response->throttle(['invalid_request' => 'code_verifier_required']);
+					return $response;
+				}
+
+				if (preg_match(self::PKCE_STRING_PATTERN, $code_verifier) !== 1) {
+					$response = new JSONResponse([
+						'error' => 'invalid_grant',
+					], Http::STATUS_BAD_REQUEST);
+					$response->throttle(['invalid_grant' => 'invalid_code_verifier']);
+					return $response;
+				}
+
+				// The authorize endpoint only accepts S256, so every stored challenge is an S256 challenge
+				$expectedHash = rtrim(strtr(base64_encode(hash('sha256', $code_verifier, true)), '+/', '-_'), '=');
+				if (!hash_equals($codeChallenge, $expectedHash)) {
+					$response = new JSONResponse([
+						'error' => 'invalid_grant',
+					], Http::STATUS_BAD_REQUEST);
+					$response->throttle(['invalid_grant' => 'pkce_verification_failed']);
+					return $response;
+				}
+			} elseif ($code_verifier !== null && $code_verifier !== '') {
+				// A code verifier is only valid for a code that was requested with a code challenge (RFC 9700 section 2.1.1).
+				// Accepting it here would hide that the challenge was stripped from the authorization request.
+				$response = new JSONResponse([
+					'error' => 'invalid_grant',
+				], Http::STATUS_BAD_REQUEST);
+				$response->throttle(['invalid_grant' => 'unexpected_code_verifier']);
+				return $response;
+			}
+		}
+
 		$decryptedToken = $this->crypto->decrypt($accessToken->encryptedToken, $code);
 
 		// Obtain the appToken associated
 		try {
 			$appToken = $this->tokenProvider->getTokenById($accessToken->tokenId);
+		} catch (TokenMaxLifetimeExpiredException) {
+			// The client has to authorize again, this is not an attack
+			$this->accessTokenMapper->delete($accessToken);
+			return new JSONResponse([
+				'error' => 'invalid_grant',
+			], Http::STATUS_BAD_REQUEST);
 		} catch (ExpiredTokenException $e) {
 			$appToken = $e->getToken();
 		} catch (InvalidTokenException) {
@@ -243,8 +296,12 @@ final class OauthApiController extends Controller {
 				$newToken
 			);
 
-			// Expiration is in 1 hour again
+			// Expiration is in 1 hour again, unless the token reaches its hard expiration date before
 			$expires = $this->time->getTime() + 3600;
+			$maxExpires = $appToken instanceof PublicKeyToken ? (int)$appToken->getMaxExpires() : 0;
+			if ($maxExpires !== 0 && $maxExpires < $expires) {
+				$expires = $maxExpires;
+			}
 			$appToken->setExpires($expires);
 			$this->tokenProvider->updateToken($appToken);
 
@@ -264,7 +321,7 @@ final class OauthApiController extends Controller {
 		$data = [
 			'access_token' => $newToken,
 			'token_type' => 'Bearer',
-			'expires_in' => 3600,
+			'expires_in' => $expires - $this->time->getTime(),
 			'refresh_token' => $newCode,
 			'user_id' => $appToken->getUID(),
 		];
@@ -359,6 +416,7 @@ final class OauthApiController extends Controller {
 				(int)$decoded['remember'],
 				(array)$decoded['scope'],
 				$decoded['expires'] !== null ? (int)$decoded['expires'] : null,
+				TokenOrigin::OAuth2,
 			);
 		} catch (\Exception $exception) {
 			$this->logger->warning('could not create pushed oauth token', ['exception' => $exception]);

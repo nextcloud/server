@@ -231,6 +231,7 @@ class FileInfo implements \OCP\Files\FileInfo, \ArrayAccess {
 
 	#[\Override]
 	public function getPermissions(): int {
+		/** @var int-mask-of<Constants::PERMISSION_*> */
 		return (int)$this->data['permissions'];
 	}
 

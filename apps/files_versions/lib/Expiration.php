@@ -43,7 +43,6 @@ class Expiration {
 
 	/**
 	 * Is versions expiration enabled
-	 * @return bool
 	 */
 	public function isEnabled(): bool {
 		return $this->retentionObligation !== 'disabled';
@@ -61,7 +60,6 @@ class Expiration {
 	 * Check if given timestamp in expiration range
 	 * @param int $timestamp
 	 * @param bool $quotaExceeded
-	 * @return bool
 	 */
 	public function isExpired(int $timestamp, bool $quotaExceeded = false): bool {
 		// No expiration if disabled

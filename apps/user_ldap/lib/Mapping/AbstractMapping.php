@@ -214,7 +214,6 @@ abstract class AbstractMapping {
 	 *
 	 * @param $uuid
 	 * @param $fdn
-	 * @return bool
 	 */
 	public function setUUIDbyDN($uuid, $fdn): bool {
 		unset($this->cache[$fdn]);
@@ -501,8 +500,6 @@ abstract class AbstractMapping {
 
 	/**
 	 * returns the number of entries in the mappings table
-	 *
-	 * @return int
 	 */
 	public function count(): int {
 		$query = $this->dbc->getQueryBuilder();

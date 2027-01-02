@@ -75,6 +75,7 @@
     "Log out" : "Вийти",
     "Sharing is not allowed." : "Надання у спільний доступ не дозволено",
     "Sharing is not allowed for you." : "Надання у доступ спільний не дозволено для вас.",
+    "Cannot share with a disabled account." : "Неможливо надати доступ користувачу із вимкненим обліковим записом.",
     "Sharing is only allowed with group members." : "Надання у спільний доступ дозволено для учасників групи. ",
     "Sharing is only allowed within your own groups." : "Надання у спільний доступ дозволено лише вашим групам.",
     "Group sharing is not allowed." : "Надання у спільний доступ для груп не дозволено.",

@@ -30,7 +30,7 @@ interface IPreparedStatement {
 	 * @return true
 	 *
 	 * @since 21.0.0
-	 * @deprecated 21.0.0 use \OCP\DB\IResult::closeCursor on the \OCP\DB\IResult returned by \OCP\IDBConnection::prepare
+	 * @deprecated 21.0.0 use {@see \OCP\DB\IResult::closeCursor()} on the {@see \OCP\DB\IResult} returned by {@see \OCP\IDBConnection::prepare()}
 	 */
 	public function closeCursor(): bool;
 
@@ -40,7 +40,7 @@ interface IPreparedStatement {
 	 * @return mixed
 	 *
 	 * @since 21.0.0
-	 * @deprecated 21.0.0 use \OCP\DB\IResult::fetch on the \OCP\DB\IResult returned by \OCP\IDBConnection::prepare
+	 * @deprecated 21.0.0 use {@see \OCP\DB\IResult::fetch()} on the {@see \OCP\DB\IResult} returned by {@see \OCP\IDBConnection::prepare()}
 	 */
 	public function fetch(int $fetchMode = PDO::FETCH_ASSOC);
 
@@ -50,7 +50,7 @@ interface IPreparedStatement {
 	 * @return mixed[]
 	 *
 	 * @since 21.0.0
-	 * @deprecated 21.0.0 use \OCP\DB\IResult::fetchAll on the \OCP\DB\IResult returned by \OCP\IDBConnection::prepare
+	 * @deprecated 21.0.0 use {@see \OCP\DB\IResult::fetchAll()} on the {@see \OCP\DB\IResult} returned by {@see \OCP\IDBConnection::prepare()}
 	 */
 	public function fetchAll(int $fetchMode = PDO::FETCH_ASSOC);
 
@@ -58,7 +58,7 @@ interface IPreparedStatement {
 	 * @return mixed
 	 *
 	 * @since 21.0.0
-	 * @deprecated 21.0.0 use \OCP\DB\IResult::fetchColumn on the \OCP\DB\IResult returned by \OCP\IDBConnection::prepare
+	 * @deprecated 21.0.0 use {@see \OCP\DB\IResult::fetchColumn()} on the {@see \OCP\DB\IResult} returned by {@see \OCP\IDBConnection::prepare()}
 	 */
 	public function fetchColumn();
 
@@ -66,7 +66,7 @@ interface IPreparedStatement {
 	 * @return mixed
 	 *
 	 * @since 21.0.0
-	 * @deprecated 21.0.0 use \OCP\DB\IResult::fetchOne on the \OCP\DB\IResult returned by \OCP\IDBConnection::prepare
+	 * @deprecated 21.0.0 use {@see \OCP\DB\IResult::fetchOne()} on the {@see \OCP\DB\IResult} returned by {@see \OCP\IDBConnection::prepare()}
 	 */
 	public function fetchOne();
 
@@ -113,7 +113,7 @@ interface IPreparedStatement {
 	 * @since 21.0.0
 	 *
 	 * @throws Exception
-	 * @deprecated 21.0.0 use \OCP\DB\IResult::rowCount on the \OCP\DB\IResult returned by \OCP\IDBConnection::prepare
+	 * @deprecated 21.0.0 use {@see \OCP\DB\IResult::rowCount()} on the {@see \OCP\DB\IResult} returned by {@see \OCP\IDBConnection::prepare()}
 	 */
 	public function rowCount(): int;
 }

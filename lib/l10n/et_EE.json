@@ -218,6 +218,7 @@
     "The input text" : "Sisendtekst",
     "Cannot generate more than 12 images" : "Ei saa luua üle 12 pildi",
     "Cannot generate less than 1 image" : "Ei saa luua alla 1 pildi",
+    "The task took too long and was aborted." : "Serveril ülesande töötlemiseks liiga kaua aega ja selle täitmine on katkestatud.",
     "Sunday" : "Pühapäev",
     "Monday" : "Esmaspäev",
     "Tuesday" : "Teisipäev",

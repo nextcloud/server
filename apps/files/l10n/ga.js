@@ -71,6 +71,7 @@ OC.L10N.register(
     "Ownership transfer done" : "Aistriú úinéireachta déanta",
     "Your ownership transfer of {path} to {user} has completed." : "Tá d'aistriú úinéireachta de {path} go {user} críochnaithe.",
     "The ownership transfer of {path} from {user} has completed." : "Tá aistriú úinéireachta {path} ó {user} críochnaithe.",
+    "File or folder" : "Comhad nó fillteán",
     "Name" : "Ainm",
     "Owner" : "Úinéir",
     "Path" : "Cosán",

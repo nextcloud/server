@@ -31,6 +31,9 @@ class Image implements IImage {
 	// Default quality for webp images
 	protected const DEFAULT_WEBP_QUALITY = 80;
 
+	// Default quality for avif images
+	protected const DEFAULT_AVIF_QUALITY = 52;
+
 	// tmp resource.
 	protected GdImage|false $resource = false;
 	// Default to png if file type isn't evident.
@@ -285,7 +288,7 @@ class Image implements IImage {
 				$retVal = imagewebp($this->resource, $filePath, $this->getWebpQuality());
 				break;
 			case IMAGETYPE_AVIF:
-				$retVal = imageavif($this->resource, $filePath);
+				$retVal = imageavif($this->resource, $filePath, $this->getAvifQuality());
 				break;
 			default:
 				$retVal = imagepng($this->resource, $filePath);
@@ -329,6 +332,7 @@ class Image implements IImage {
 			case 'image/jpeg':
 			case 'image/gif':
 			case 'image/webp':
+			case 'image/avif':
 				return $this->mimeType;
 			default:
 				return 'image/png';
@@ -358,6 +362,9 @@ class Image implements IImage {
 				break;
 			case 'image/webp':
 				$res = imagewebp($this->resource, null, $this->getWebpQuality());
+				break;
+			case 'image/avif':
+				$res = imageavif($this->resource, null, $this->getAvifQuality());
 				break;
 			default:
 				$res = imagepng($this->resource);
@@ -389,6 +396,11 @@ class Image implements IImage {
 
 	protected function getWebpQuality(): int {
 		$quality = $this->appConfig->getValueInt('preview', 'webp_quality', self::DEFAULT_WEBP_QUALITY);
+		return min(100, max(10, $quality));
+	}
+
+	protected function getAvifQuality(): int {
+		$quality = $this->appConfig->getValueInt('preview', 'avif_quality', self::DEFAULT_AVIF_QUALITY);
 		return min(100, max(10, $quality));
 	}
 

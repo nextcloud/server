@@ -261,7 +261,6 @@ class ThemingDefaults extends \OC_Defaults {
 	 * Themed logo url
 	 *
 	 * @param bool $useSvg Whether to point to the SVG image or a fallback
-	 * @return string
 	 */
 	#[\Override]
 	public function getLogo($useSvg = true): string {
@@ -310,7 +309,6 @@ class ThemingDefaults extends \OC_Defaults {
 	 * Themed background image url
 	 *
 	 * @param bool $darkVariant if the dark variant (if available) of the background should be used
-	 * @return string
 	 */
 	public function getBackground(bool $darkVariant = false): string {
 		return $this->imageManager->getImageUrl('background' . ($darkVariant ? 'Dark' : ''));

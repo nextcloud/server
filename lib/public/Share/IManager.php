@@ -510,7 +510,7 @@ interface IManager {
 	public function registerShareProvider(string $shareProviderClass): void;
 
 	/**
-	 * @Internal
+	 * @internal
 	 *
 	 * Get all the shares as iterable to reduce memory overhead
 	 * Note, since this opens up database cursors the iterable should

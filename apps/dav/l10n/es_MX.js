@@ -82,6 +82,7 @@ OC.L10N.register(
     "%1$s updated the event \"%2$s\"" : "%1$s actualizó el evento \"%2$s\"",
     "Invitation: %1$s" : "Invitación: %1$s",
     "%1$s would like to invite you to \"%2$s\"" : "%1$s desea invitarlo a \"%2$s\"",
+    "Title" : "Título",
     "Link" : "Liga",
     "Attendees" : "Asistentes",
     "More options …" : "Más opciones ...",

@@ -163,7 +163,7 @@ interface IConfig {
 	 * @throws \OCP\PreConditionNotMetException if a precondition is specified and is not met
 	 * @throws \UnexpectedValueException when trying to store an unexpected value
 	 * @since 6.0.0 - parameter $precondition was added in 8.0.0
-	 * @deprecated 33.0.0 - use {@see IUserConfig} directly
+	 * @deprecated 33.0.0 - use {@see \OCP\Config\IUserConfig} directly
 	 */
 	public function setUserValue($userId, $appName, $key, $value, $preCondition = null);
 
@@ -176,7 +176,7 @@ interface IConfig {
 	 * @param mixed $default the default value to be returned if the value isn't set
 	 * @return string
 	 * @since 6.0.0 - parameter $default was added in 7.0.0
-	 * @deprecated 33.0.0 - use {@see IUserConfig} directly
+	 * @deprecated 33.0.0 - use {@see \OCP\Config\IUserConfig} directly
 	 */
 	public function getUserValue($userId, $appName, $key, $default = '');
 
@@ -187,7 +187,7 @@ interface IConfig {
 	 * @param string $key the key to get the value for
 	 * @param array $userIds the user IDs to fetch the values for
 	 * @return array Mapped values: userId => value
-	 * @deprecated 33.0.0 - use {@see IUserConfig::getValuesByUsers} directly
+	 * @deprecated 33.0.0 - use {@see \OCP\Config\IUserConfig::getValuesByUsers} directly
 	 * @since 8.0.0
 	 */
 	public function getUserValueForUsers($appName, $key, $userIds);
@@ -199,7 +199,7 @@ interface IConfig {
 	 * @param string $appName the appName that we stored the value under
 	 * @return string[]
 	 * @since 8.0.0
-	 * @deprecated 33.0.0 - use {@see IUserConfig::getKeys} directly
+	 * @deprecated 33.0.0 - use {@see \OCP\Config\IUserConfig::getKeys} directly
 	 */
 	public function getUserKeys($userId, $appName);
 
@@ -213,7 +213,7 @@ interface IConfig {
 	 *                 [ $key => $value ]
 	 *                 ]
 	 * @since 24.0.0
-	 * @deprecated 33.0.0 - use {@see IUserConfig::getAllValues} directly
+	 * @deprecated 33.0.0 - use {@see \OCP\Config\IUserConfig::getAllValues} directly
 	 */
 	public function getAllUserValues(string $userId): array;
 
@@ -224,7 +224,7 @@ interface IConfig {
 	 * @param string $appName the appName that we stored the value under
 	 * @param string $key the key under which the value is being stored
 	 * @since 8.0.0
-	 * @deprecated 33.0.0 - use {@see IUserConfig::deleteUserConfig} directly
+	 * @deprecated 33.0.0 - use {@see \OCP\Config\IUserConfig::deleteUserConfig} directly
 	 */
 	public function deleteUserValue($userId, $appName, $key);
 
@@ -233,7 +233,7 @@ interface IConfig {
 	 *
 	 * @param string $userId the userId of the user that we want to remove all values from
 	 * @since 8.0.0
-	 * @deprecated 33.0.0 - use {@see IUserConfig::deleteAllUserConfig} directly
+	 * @deprecated 33.0.0 - use {@see \OCP\Config\IUserConfig::deleteAllUserConfig} directly
 	 */
 	public function deleteAllUserValues($userId);
 
@@ -242,7 +242,7 @@ interface IConfig {
 	 *
 	 * @param string $appName the appName of the app that we want to remove all values from
 	 * @since 8.0.0
-	 * @deprecated 33.0.0 - use {@see IUserConfig::deleteApp} directly
+	 * @deprecated 33.0.0 - use {@see \OCP\Config\IUserConfig::deleteApp} directly
 	 */
 	public function deleteAppFromAllUsers($appName);
 
@@ -255,7 +255,7 @@ interface IConfig {
 	 * @return list<string> of user IDs
 	 * @since 33.0.0 return type of `list<string>`
 	 * @since 8.0.0
-	 * @deprecated 33.0.0 - use {@see IUserConfig::searchUsersByValueString} directly
+	 * @deprecated 33.0.0 - use {@see \OCP\Config\IUserConfig::searchUsersByValueString} directly
 	 */
 	public function getUsersForUserValue($appName, $key, $value);
 }

@@ -21,9 +21,6 @@ class UpdateChecker {
 	) {
 	}
 
-	/**
-	 * @return array
-	 */
 	public function getUpdateState(): array {
 		$data = $this->updater->check();
 		$result = [];

@@ -34,6 +34,7 @@ class Provider implements IProvider {
 	public const APP_TOKEN_FILESYSTEM_GRANTED = 'app_token_filesystem_granted';
 	public const APP_TOKEN_FILESYSTEM_REVOKED = 'app_token_filesystem_revoked';
 	public const APP_TOKEN_SCOPES_CHANGED = 'app_token_scopes_changed';
+	public const APP_TOKEN_REGENERATED = 'app_token_regenerated';
 
 	/** @var IL10N */
 	protected $l;
@@ -50,7 +51,6 @@ class Provider implements IProvider {
 	 * @param string $language
 	 * @param IEvent $event
 	 * @param IEvent|null $previousEvent
-	 * @return IEvent
 	 * @throws UnknownActivityException
 	 * @since 11.0.0
 	 */
@@ -107,6 +107,8 @@ class Provider implements IProvider {
 			$subject = $this->l->t('You revoked filesystem access from app password "{token}"');
 		} elseif ($event->getSubject() === self::APP_TOKEN_SCOPES_CHANGED) {
 			$subject = $this->l->t('You changed the access of app password "{token}"');
+		} elseif ($event->getSubject() === self::APP_TOKEN_REGENERATED) {
+			$subject = $this->l->t('You regenerated app password "{token}"');
 		} else {
 			throw new UnknownActivityException('Unknown subject');
 		}
@@ -119,7 +121,6 @@ class Provider implements IProvider {
 
 	/**
 	 * @param IEvent $event
-	 * @return array
 	 * @throws UnknownActivityException
 	 */
 	protected function getParameters(IEvent $event): array {
@@ -145,6 +146,7 @@ class Provider implements IProvider {
 			case self::APP_TOKEN_FILESYSTEM_GRANTED:
 			case self::APP_TOKEN_FILESYSTEM_REVOKED:
 			case self::APP_TOKEN_SCOPES_CHANGED:
+			case self::APP_TOKEN_REGENERATED:
 				return [
 					'token' => [
 						'type' => 'highlight',

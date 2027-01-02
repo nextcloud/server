@@ -146,6 +146,7 @@ OC.L10N.register(
     "Added by {initiator}" : "Dodano: {initiator}",
     "Cannot copy, please copy the link manually" : "Povezave ni mogoče kopirati. Storite to ročno.",
     "Copy internal link" : "Kopiraj krajevno povezavo",
+    "For people who already have access" : "For people who already have access",
     "Internal link" : "Notranja povezava",
     "Shared via link by {initiator}" : "{initiator} omogoči souporabo prek povezave",
     "Mail share ({label})" : "Souporaba prek elektronske pošte ({label})",

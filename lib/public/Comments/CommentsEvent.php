@@ -23,25 +23,25 @@ use OCP\EventDispatcher\IWebhookCompatibleEvent;
 class CommentsEvent extends Event implements IWebhookCompatibleEvent {
 	/**
 	 * @since 11.0.0
-	 * @deprecated 33.0.0 Use \OCP\Comments\Events\CommentAddedEvent instead.
+	 * @deprecated 33.0.0 Use {@see \OCP\Comments\Events\CommentAddedEvent} instead.
 	 */
 	public const EVENT_ADD = 'OCP\Comments\ICommentsManager::addComment';
 
 	/**
 	 * @since 11.0.0
-	 * @deprecated 33.0.0 Use \OCP\Comments\Events\BeforeCommentUpdatedEvent instead.
+	 * @deprecated 33.0.0 Use {@see \OCP\Comments\Events\BeforeCommentUpdatedEvent} instead.
 	 */
 	public const EVENT_PRE_UPDATE = 'OCP\Comments\ICommentsManager::preUpdateComment';
 
 	/**
 	 * @since 11.0.0
-	 * @deprecated 33.0.0 Use \OCP\Comments\Events\CommentUpdatedEvent instead.
+	 * @deprecated 33.0.0 Use {@see \OCP\Comments\Events\CommentUpdatedEvent} instead.
 	 */
 	public const EVENT_UPDATE = 'OCP\Comments\ICommentsManager::updateComment';
 
 	/**
 	 * @since 11.0.0
-	 * @deprecated 33.0.0 Use \OCP\Comments\Events\CommentDeletedEvent instead.
+	 * @deprecated 33.0.0 Use {@see \OCP\Comments\Events\CommentDeletedEvent} instead.
 	 */
 	public const EVENT_DELETE = 'OCP\Comments\ICommentsManager::deleteComment';
 
@@ -59,7 +59,7 @@ class CommentsEvent extends Event implements IWebhookCompatibleEvent {
 
 	/**
 	 * @since 9.0.0
-	 * @deprecated 33.0.0 Use instanceof CommentAddedEvent, CommentRemovedEvent, CommentUpdatedEvent or BeforeCommentUpdatedEvent instead.
+	 * @deprecated 33.0.0 Use instanceof {@see \OCP\Comments\Events\CommentAddedEvent}, {@see \OCP\Comments\Events\CommentDeletedEvent}, {@see \OCP\Comments\Events\CommentUpdatedEvent} or {@see \OCP\Comments\Events\BeforeCommentUpdatedEvent} instead.
 	 */
 	public function getEvent(): string {
 		return $this->event;

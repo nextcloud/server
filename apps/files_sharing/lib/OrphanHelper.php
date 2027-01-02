@@ -34,7 +34,6 @@ class OrphanHelper {
 
 	/**
 	 * @param int[] $ids
-	 * @return void
 	 */
 	public function deleteShares(array $ids): void {
 		$query = $this->connection->getQueryBuilder();

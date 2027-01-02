@@ -24,7 +24,7 @@ interface IRegistry {
 	 * @throws AlreadyRegisteredException
 	 *
 	 * @since 17.0.0
-	 * @deprecated 20.0.0 use registerService
+	 * @deprecated 20.0.0 use {@see \OCP\Support\Subscription\IRegistry::registerService()}
 	 */
 	public function register(ISubscription $subscription): void;
 

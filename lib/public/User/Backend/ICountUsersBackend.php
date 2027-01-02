@@ -11,7 +11,7 @@ namespace OCP\User\Backend;
 
 /**
  * @since 14.0.0
- * @deprecated 31.0.0 use and implement ILimitAwareCountUsersBackend instead.
+ * @deprecated 31.0.0 use and implement {@see \OCP\User\Backend\ILimitAwareCountUsersBackend} instead.
  */
 interface ICountUsersBackend {
 	/**

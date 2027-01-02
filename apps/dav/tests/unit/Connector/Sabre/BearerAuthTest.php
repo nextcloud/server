@@ -21,12 +21,12 @@ use OCP\IUserSession;
 use OCP\Share\Exceptions\ShareNotFound;
 use OCP\Share\IManager as IShareManager;
 use OCP\Share\IShare;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Sabre\HTTP\RequestInterface;
 use Sabre\HTTP\ResponseInterface;
 use Test\TestCase;
 
-#[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 class BearerAuthTest extends TestCase {
 	private const KEY_ID = 'https://local.example.com/index.php/ocm#signature';
 	private const ISSUER = 'https://local.example.com';
@@ -177,6 +177,7 @@ class BearerAuthTest extends TestCase {
 		$this->assertFalse($this->bearerAuth->validateBearerToken('Token'));
 	}
 
+	#[Group('DB')]
 	public function testValidateBearerToken(): void {
 		$this->userSession
 			->expects($this->once())

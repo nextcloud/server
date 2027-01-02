@@ -34,7 +34,6 @@ class AddressBookCreatedEvent extends Event {
 	}
 
 	/**
-	 * @return int
 	 * @since 20.0.0
 	 */
 	public function getAddressBookId(): int {
@@ -42,7 +41,6 @@ class AddressBookCreatedEvent extends Event {
 	}
 
 	/**
-	 * @return array
 	 * @since 20.0.0
 	 */
 	public function getAddressBookData(): array {

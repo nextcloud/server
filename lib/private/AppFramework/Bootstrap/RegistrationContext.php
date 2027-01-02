@@ -23,6 +23,7 @@ use OCP\AppFramework\Middleware;
 use OCP\AppFramework\Services\InitialStateProvider;
 use OCP\Authentication\IAlternativeLogin;
 use OCP\Authentication\IAlternativeLoginProvider;
+use OCP\Authentication\Token\ITokenScopeProvider;
 use OCP\Calendar\ICalendarProvider;
 use OCP\Calendar\Resource\IBackend as IResourceBackend;
 use OCP\Calendar\Room\IBackend as IRoomBackend;
@@ -193,6 +194,9 @@ class RegistrationContext {
 
 	/** @var ServiceRegistration<IAppAccessFilter>[] */
 	private array $appAccessFilters = [];
+
+	/** @var ServiceRegistration<ITokenScopeProvider>[] */
+	private array $tokenScopeProviders = [];
 
 	public function __construct(
 		private LoggerInterface $logger,
@@ -564,6 +568,14 @@ class RegistrationContext {
 					$appAccessFilterClass
 				);
 			}
+
+			#[\Override]
+			public function registerTokenScopeProvider(string $tokenScopeProviderClass): void {
+				$this->context->registerTokenScopeProvider(
+					$this->appId,
+					$tokenScopeProviderClass,
+				);
+			}
 		};
 	}
 
@@ -826,6 +838,13 @@ class RegistrationContext {
 	 */
 	public function registerAppAccessFilter(string $appId, string $class): void {
 		$this->appAccessFilters[] = new ServiceRegistration($appId, $class);
+	}
+
+	/**
+	 * @psalm-param class-string<ITokenScopeProvider> $tokenScopeProviderClass
+	 */
+	public function registerTokenScopeProvider(string $appId, string $tokenScopeProviderClass): void {
+		$this->tokenScopeProviders[] = new ServiceRegistration($appId, $tokenScopeProviderClass);
 	}
 
 	/**
@@ -1268,5 +1287,12 @@ class RegistrationContext {
 	 */
 	public function getAppAccessFilters(): array {
 		return $this->appAccessFilters;
+	}
+
+	/**
+	 * @return ServiceRegistration<ITokenScopeProvider>[]
+	 */
+	public function getTokenScopeProviders(): array {
+		return $this->tokenScopeProviders;
 	}
 }

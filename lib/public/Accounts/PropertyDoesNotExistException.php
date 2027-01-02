@@ -16,7 +16,7 @@ namespace OCP\Accounts;
 class PropertyDoesNotExistException extends \Exception {
 	/**
 	 * Constructor
-	 * @param string $msg the error message
+	 * @param string $property the name of the property
 	 * @since 15.0.0
 	 */
 	public function __construct($property) {

@@ -16,11 +16,12 @@ use OCP\HintException;
 use OCP\IConfig;
 use OCP\Security\Events\ValidatePasswordPolicyEvent;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Class DatabaseTest
  */
-#[\PHPUnit\Framework\Attributes\Group('DB')]
+#[Group('DB')]
 class DatabaseTest extends Backend {
 	/** @var array */
 	private $users;
@@ -93,6 +94,17 @@ class DatabaseTest extends Backend {
 
 		$this->backend->setPassword($user, 'newpass');
 		$this->assertSame($user, $this->backend->checkPassword($user, 'newpass'));
+	}
+
+	public function testGetDisplayLabel(): void {
+		$user = $this->getUser();
+		$this->backend->createUser($user, 'pass1');
+		$this->assertSame('', $this->backend->getDisplayLabel($user));
+
+		$this->backend->setDisplayName($user, 'Display Label');
+		$this->assertSame('Display Label', $this->backend->getDisplayLabel($user));
+
+		$this->assertSame('', $this->backend->getDisplayLabel($this->getUniqueID('missing_')));
 	}
 
 	public function testCreateUserInvalidatesCache(): void {

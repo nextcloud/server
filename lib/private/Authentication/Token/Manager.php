@@ -44,6 +44,7 @@ class Manager implements IProvider, OCPIProvider {
 		int $remember = OCPIToken::DO_NOT_REMEMBER,
 		?array $scope = null,
 		?int $expires = null,
+		?TokenOrigin $origin = null,
 	): OCPIToken {
 		if (mb_strlen($name) > 128) {
 			$name = mb_substr($name, 0, 120) . '…';
@@ -59,6 +60,7 @@ class Manager implements IProvider, OCPIProvider {
 			$remember,
 			$scope,
 			$expires,
+			$origin,
 		);
 	}
 

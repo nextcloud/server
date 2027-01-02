@@ -1,14 +1,14 @@
 { "translations": {
     "View profile" : "Profiel bekijken",
-    "Profile picker" : "Profielselector",
+    "Profile picker" : "Profielkiezer",
     "Profile" : "Profiel",
-    "This application provides the profile" : "Deze applicatie biedt het profiel",
+    "This application provides the profile" : "Deze app biedt het profiel",
     "Provides a customizable user profile interface." : "Biedt een aanpasbare profielpagina voor gebruikers.",
     "Searching …" : "Zoeken …",
     "Not found" : "Niet gevonden",
     "Search for a user profile" : "Gebruikersprofiel zoeken",
     "Search for a user profile. Start typing" : "Gebruikersprofiel zoeken. Begin met typen",
-    "Insert selected user profile link" : "Koppeling naar geselecteerd gebruikersprofiel invoegen",
+    "Insert selected user profile link" : "Link naar geselecteerd gebruikersprofiel invoegen",
     "Insert" : "Invoegen",
     "You & {user}" : "Jij en {user}",
     "You have not added any info yet" : "Je hebt nog geen info toegevoegd",
@@ -19,7 +19,7 @@
     "Profile not found" : "Profiel niet gevonden",
     "The profile does not exist or is unavailable." : "Het profiel bestaat niet of is niet beschikbaar.",
     "Back to %s" : "Terug naar %s",
-    "Provides a customisable user profile interface." : "Biedt een aanpasbare gebruikersprofielinterface.",
+    "Provides a customisable user profile interface." : "Biedt een aanpasbare profielpagina voor gebruikers.",
     "Edit Profile" : "Profiel bewerken",
     "The profile does not exist." : "Het profiel bestaat niet."
 },"pluralForm" :"nplurals=2; plural=(n != 1);"

@@ -36,7 +36,7 @@ final readonly class TestShareRecipientTypePublicSecret implements IShareRecipie
 	}
 
 	#[\Override]
-	public function validateRecipient(string $recipient): bool {
+	public function validateRecipient(string $recipient, ?string $instance): bool {
 		return array_key_exists($recipient, $this->validRecipients);
 	}
 
@@ -50,6 +50,11 @@ final readonly class TestShareRecipientTypePublicSecret implements IShareRecipie
 		}
 
 		return $this->recipientValues[$currentUser->getUID()] ?? [];
+	}
+
+	#[\Override]
+	public function getUsers(string $recipient): array {
+		return [];
 	}
 
 	#[\Override]
@@ -76,7 +81,7 @@ final readonly class TestShareRecipientTypePublicSecret implements IShareRecipie
 	}
 
 	#[\Override]
-	public function getRecipientInteractionReceiver(string $recipient): InteractionReceiver {
+	public function getRecipientInteractionReceiver(string $recipient, ?string $instance): InteractionReceiver {
 		return new TestInteractionReceiver($recipient);
 	}
 }

@@ -10,6 +10,8 @@ namespace OCA\DAV\CardDAV;
 
 use OC\Search\Filter\DateTimeFilter;
 use OCA\DAV\Connector\Sabre\Principal;
+use OCA\DAV\DAV\CustomPropertiesBackend;
+use OCA\DAV\DAV\CustomPropertiesService;
 use OCA\DAV\DAV\Sharing\Backend;
 use OCA\DAV\DAV\Sharing\IShareable;
 use OCA\DAV\Events\AddressBookCreatedEvent;
@@ -25,6 +27,7 @@ use OCP\AppFramework\Db\TTransactional;
 use OCP\DB\Exception;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\IAppConfig;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IUserManager;
@@ -63,6 +66,8 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 		private IEventDispatcher $dispatcher,
 		private Sharing\Backend $sharingBackend,
 		private IConfig $config,
+		private CustomPropertiesService $customPropertiesService,
+		private IAppConfig $appConfig,
 	) {
 	}
 
@@ -153,7 +158,7 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 
 			$readOnlyPropertyName = '{' . \OCA\DAV\DAV\Sharing\Plugin::NS_OWNCLOUD . '}read-only';
 			while ($row = $result->fetchAssociative()) {
-				if ($row['principaluri'] === $principalUri) {
+				if ($row['principaluri'] === $principalUri || $this->isHiddenDisabledUserShare((string)$row['principaluri'])) {
 					continue;
 				}
 				// system address books can not be shared, ignore rows stored before that was enforced
@@ -194,7 +199,7 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 			}
 			$result->closeCursor();
 
-			return array_values($addressBooks);
+			return $this->addAdditionalPropertiesToAddressBooks(array_values($addressBooks));
 		}, $this->db);
 	}
 
@@ -223,7 +228,7 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 		}
 		$result->closeCursor();
 
-		return array_values($addressBooks);
+		return $this->addAdditionalPropertiesToAddressBooks(array_values($addressBooks));
 	}
 
 	/**
@@ -288,6 +293,32 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 		}
 
 		$this->addOwnerPrincipal($addressBook);
+
+		[$addressBook] = $this->addAdditionalPropertiesToAddressBooks([$addressBook]);
+
+		return $addressBook;
+	}
+
+	/**
+	 * Returns the system address book as seen by a user, with the enabled state the user has stored on it
+	 */
+	public function getSystemAddressBookForUser(string $principalUri): ?array {
+		$addressBook = $this->getAddressBooksByUri('principals/system/system', 'system');
+		if ($addressBook === null) {
+			return null;
+		}
+
+		[$prefix, $userId] = \Sabre\Uri\split($principalUri);
+		if ($prefix !== 'principals/users' && $prefix !== 'principals') {
+			return $addressBook;
+		}
+
+		$enabledKey = '{http://owncloud.org/ns}enabled';
+		$path = 'addressbooks/users/' . $userId . '/' . SystemAddressbook::URI_SHARED;
+		$enabled = $this->customPropertiesService->getProperties([$userId => [$path]])[$userId][$path][$enabledKey] ?? null;
+		if ($enabled !== null && $this->isValidAdditionalProperty($enabledKey, $enabled)) {
+			$addressBook[$enabledKey] = $enabled;
+		}
 
 		return $addressBook;
 	}
@@ -1084,7 +1115,6 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 	 * @param mixed $addressBookId
 	 * @param string $objectUri
 	 * @param int $operation 1 = add, 2 = modify, 3 = delete
-	 * @return void
 	 */
 	protected function addChange(int $addressBookId, string $objectUri, int $operation): void {
 		$this->atomic(function () use ($addressBookId, $objectUri, $operation): void {
@@ -1214,7 +1244,6 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 	 * @param string $pattern
 	 * @param array $searchProperties
 	 * @param array $options
-	 * @return array
 	 */
 	public function searchPrincipalUri(string $principalUri,
 		string $pattern,
@@ -1244,7 +1273,6 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 	 *   until?: DateTimeFilter|null,
 	 *   person?: string
 	 * } $options
-	 * @return array
 	 */
 	private function searchByAddressBookIds(
 		array $addressBookIds,
@@ -1614,6 +1642,63 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 		return $principalUri;
 	}
 
+	/**
+	 * Adds the properties the user whose address book home an address book is in has stored on it
+	 *
+	 * Only allow-listed properties with a valid value are applied: the enabled state on all
+	 * address books, and on address books shared with the user the properties a sharee can
+	 * customize, which override the owner's values.
+	 *
+	 * @param array[] $addressBooks
+	 * @return array[]
+	 */
+	private function addAdditionalPropertiesToAddressBooks(array $addressBooks): array {
+		$ownerPrincipalKey = '{' . \OCA\DAV\DAV\Sharing\Plugin::NS_OWNCLOUD . '}owner-principal';
+		$enabledKey = '{http://owncloud.org/ns}enabled';
+
+		$paths = [];
+		$addressBookPaths = [];
+		foreach ($addressBooks as $key => $addressBook) {
+			[$prefix, $userId] = \Sabre\Uri\split($addressBook['principaluri']);
+			if ($prefix !== 'principals/users' && $prefix !== 'principals') {
+				continue;
+			}
+			$path = 'addressbooks/users/' . $userId . '/' . $addressBook['uri'];
+			$paths[$userId][] = $path;
+			$addressBookPaths[$key] = [$userId, $path];
+		}
+		if ($paths === []) {
+			return $addressBooks;
+		}
+
+		$properties = $this->customPropertiesService->getProperties($paths);
+		foreach ($addressBookPaths as $key => [$userId, $path]) {
+			$addressBook = $addressBooks[$key];
+			$allowedProperties = [$enabledKey];
+			if (isset($addressBook[$ownerPrincipalKey]) && $addressBook[$ownerPrincipalKey] !== $addressBook['principaluri']) {
+				$allowedProperties = array_merge($allowedProperties, CustomPropertiesBackend::SHARED_ADDRESSBOOK_PROPERTIES);
+			}
+			foreach ($allowedProperties as $name) {
+				if (isset($properties[$userId][$path][$name]) && $this->isValidAdditionalProperty($name, $properties[$userId][$path][$name])) {
+					$addressBook[$name] = $properties[$userId][$path][$name];
+				}
+			}
+			$addressBooks[$key] = $addressBook;
+		}
+
+		return $addressBooks;
+	}
+
+	/**
+	 * Checks that a stored address book property has the type its consumers expect
+	 */
+	private function isValidAdditionalProperty(string $name, mixed $value): bool {
+		return match ($name) {
+			'{http://owncloud.org/ns}enabled' => is_scalar($value),
+			default => is_string($value),
+		};
+	}
+
 	private function addOwnerPrincipal(array &$addressbookInfo): void {
 		$ownerPrincipalKey = '{' . \OCA\DAV\DAV\Sharing\Plugin::NS_OWNCLOUD . '}owner-principal';
 		$displaynameKey = '{' . \OCA\DAV\DAV\Sharing\Plugin::NS_NEXTCLOUD . '}owner-displayname';
@@ -1627,6 +1712,24 @@ class CardDavBackend implements BackendInterface, SyncSupport {
 		if (isset($principalInformation['{DAV:}displayname'])) {
 			$addressbookInfo[$displaynameKey] = $principalInformation['{DAV:}displayname'];
 		}
+	}
+
+	/**
+	 * Whether an address book shared by the given owner has to be hidden from
+	 * its sharees, because the owner account is disabled and the
+	 * `files_sharing/hide_disabled_user_shares` setting is enabled.
+	 */
+	private function isHiddenDisabledUserShare(string $ownerPrincipalUri): bool {
+		if (!$this->appConfig->getValueBool('files_sharing', 'hide_disabled_user_shares', true)) {
+			return false;
+		}
+
+		[$prefix, $name] = \Sabre\Uri\split($ownerPrincipalUri);
+		if ($prefix !== 'principals/users') {
+			return false;
+		}
+
+		return $this->userManager->get((string)$name)?->isEnabled() === false;
 	}
 
 	/**

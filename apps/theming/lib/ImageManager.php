@@ -85,7 +85,6 @@ class ImageManager {
 	/**
 	 * @param string $key
 	 * @param bool $useSvg
-	 * @return ISimpleFile
 	 * @throws NotFoundException
 	 * @throws NotPermittedException
 	 */
@@ -142,7 +141,6 @@ class ImageManager {
 	/**
 	 * Get folder for current theming files
 	 *
-	 * @return ISimpleFolder
 	 * @throws NotPermittedException
 	 */
 	public function getCacheFolder(): ISimpleFolder {
@@ -161,7 +159,6 @@ class ImageManager {
 	 *
 	 * @param string $filename
 	 * @throws NotFoundException
-	 * @return ISimpleFile
 	 * @throws NotPermittedException
 	 */
 	public function getCachedImage(string $filename): ISimpleFile {
@@ -174,7 +171,6 @@ class ImageManager {
 	 *
 	 * @param string $filename
 	 * @param string $data
-	 * @return ISimpleFile
 	 * @throws NotFoundException
 	 * @throws NotPermittedException
 	 */
@@ -307,7 +303,6 @@ class ImageManager {
 	 *
 	 * @param string $mimeType the mime type of the image
 	 * @param int $contentSize size of the image file
-	 * @return bool
 	 */
 	private function shouldOptimizeBackgroundImage(string $mimeType, int $contentSize): bool {
 		// Do not touch SVGs
@@ -378,8 +373,6 @@ class ImageManager {
 
 	/**
 	 * Check if Imagemagick is enabled and if format is supported
-	 *
-	 * @return bool
 	 */
 	public function canConvert(string $format): bool {
 		$cache = $this->cacheFactory->createDistributed('theming-' . $this->urlGenerator->getBaseUrl());

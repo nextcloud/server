@@ -349,11 +349,21 @@ export default {
 		},
 
 		internalShareInputPlaceholder() {
-			return this.config.showFederatedSharesAsInternal && this.config.isFederationEnabled
+			const hasFederation = this.config.showFederatedSharesAsInternal && this.config.isFederationEnabled
+			if (hasFederation && this.config.teamsEnabled) {
 				// TRANSLATORS: Type as in with a keyboard
-				? t('files_sharing', 'Type names, teams, federated cloud IDs')
+				return t('files_sharing', 'Type names, teams, federated cloud IDs')
+			}
+			if (this.config.teamsEnabled) {
 				// TRANSLATORS: Type as in with a keyboard
-				: t('files_sharing', 'Type names or teams')
+				return t('files_sharing', 'Type names or teams')
+			}
+			if (hasFederation) {
+				// TRANSLATORS: Type as in with a keyboard
+				return t('files_sharing', 'Type names or federated cloud IDs')
+			}
+			// TRANSLATORS: Type as in with a keyboard
+			return t('files_sharing', 'Type names')
 		},
 
 		externalShareInputPlaceholder() {

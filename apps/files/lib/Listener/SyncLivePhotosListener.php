@@ -68,6 +68,11 @@ class SyncLivePhotosListener implements IEventListener {
 				return;
 			}
 
+			// the trash bin keeps the live photos in it in sync itself
+			if ($node === null || $this->userFolder->getRelativePath($node->getPath()) === null) {
+				return;
+			}
+
 			$peerFileId = $this->livePhotosService->getLivePhotoPeerId($node);
 
 			if ($peerFileId === null) {

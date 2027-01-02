@@ -8,6 +8,7 @@
 
 namespace OC;
 
+use OC\Repair\AddAuthTokenExpiryNotificationJob;
 use OC\Repair\AddBruteForceCleanupJob;
 use OC\Repair\AddCheckCodeIntegrityJob;
 use OC\Repair\AddCleanupBackgroundJobsJob;
@@ -203,6 +204,7 @@ class Repair implements IOutput {
 			Server::get(ConfigKeyMigration::class),
 			Server::get(AddCleanupBackgroundJobsJob::class),
 			Server::get(AddCheckCodeIntegrityJob::class),
+			Server::get(AddAuthTokenExpiryNotificationJob::class),
 			Server::get(RemoveInvalidSystemTagMappings::class),
 		];
 

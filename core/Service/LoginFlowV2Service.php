@@ -12,6 +12,7 @@ namespace OC\Core\Service;
 use OC\Authentication\Exceptions\PasswordlessTokenException;
 use OC\Authentication\Token\IProvider;
 use OC\Authentication\Token\IToken;
+use OC\Authentication\Token\TokenOrigin;
 use OC\Core\Data\LoginFlowV2Credentials;
 use OC\Core\Data\LoginFlowV2Tokens;
 use OC\Core\Db\LoginFlowV2;
@@ -43,7 +44,6 @@ class LoginFlowV2Service {
 
 	/**
 	 * @param string $pollToken
-	 * @return LoginFlowV2Credentials
 	 * @throws LoginFlowV2NotFoundException
 	 */
 	public function poll(string $pollToken): LoginFlowV2Credentials {
@@ -81,7 +81,6 @@ class LoginFlowV2Service {
 
 	/**
 	 * @param string $loginToken
-	 * @return LoginFlowV2
 	 * @throws LoginFlowV2NotFoundException
 	 * @throws LoginFlowV2ClientForbiddenException
 	 */
@@ -171,7 +170,8 @@ class LoginFlowV2Service {
 			$password,
 			$data->getClientName(),
 			IToken::PERMANENT_TOKEN,
-			IToken::DO_NOT_REMEMBER
+			IToken::DO_NOT_REMEMBER,
+			origin: TokenOrigin::Client,
 		);
 		$data->setLoginName($loginName);
 		$data->setServer($server);

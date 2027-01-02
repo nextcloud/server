@@ -55,7 +55,11 @@ final class TeamShareRecipientType extends AShareRecipientTypeSearchCollaborator
 	}
 
 	#[\Override]
-	public function validateRecipient(string $recipient): bool {
+	public function validateRecipient(string $recipient, ?string $instance): bool {
+		if ($instance !== null) {
+			return false;
+		}
+
 		return $this->getTeamManager()->getTeam($recipient) instanceof Team;
 	}
 
@@ -66,6 +70,11 @@ final class TeamShareRecipientType extends AShareRecipientTypeSearchCollaborator
 		}
 
 		return array_map(static fn (Team $team): string => $team->getId(), $this->getTeamManager()->getTeamsForUser($currentUser->getUID()));
+	}
+
+	#[\Override]
+	public function getUsers(string $recipient): array {
+		return $this->getTeamManager()->getLocalMembersOfTeam($recipient, null);
 	}
 
 	#[\Override]
@@ -83,7 +92,7 @@ final class TeamShareRecipientType extends AShareRecipientTypeSearchCollaborator
 	}
 
 	#[\Override]
-	public function getRecipientInteractionReceiver(string $recipient): InteractionReceiver {
+	public function getRecipientInteractionReceiver(string $recipient, ?string $instance): InteractionReceiver {
 		return new CircleReceiver($recipient);
 	}
 

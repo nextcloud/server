@@ -4,7 +4,7 @@ OC.L10N.register(
     "Comments" : "Kommentarer",
     "You commented" : "Du kommenterade",
     "{author} commented" : "{author} kommenterade",
-    "You commented on %1$s" : "Du kommenterade %1$s",
+    "You commented on %1$s" : "Du kommenterade på %1$s",
     "You commented on {file}" : "Du kommenterade {file}",
     "%1$s commented on %2$s" : "%1$s kommenterade %2$s",
     "{author} commented on {file}" : "{author} kommenterade {file}",
@@ -20,7 +20,7 @@ OC.L10N.register(
     "New comment" : "Ny kommentar",
     "Write a comment …" : "Skriv en kommentar …",
     "Post comment" : "Publicera kommentar",
-    "@ for mentions, : for emoji, / for smart picker" : "@ för omnämnanden, : för emojier och / för smartväljaren",
+    "@ for mentions, : for emoji, / for smart picker" : "@ för omnämnanden, : för emojier, / för smartväljaren",
     "Could not reload comments" : "Det gick inte att läsa in kommentarerna på nytt",
     "Failed to mark comments as read" : "Det gick inte att markera kommentarerna som lästa",
     "Unable to load the comments list" : "Det gick inte att läsa in kommentarlistan",
@@ -30,8 +30,8 @@ OC.L10N.register(
     "_1 new comment_::_{unread} new comments_" : ["1 ny kommentar","{unread} nya kommentarer"],
     "Comment" : "Kommentar",
     "An error occurred while trying to edit the comment" : "Ett fel uppstod vid redigering av kommentaren",
-    "Comment deleted" : "Kommentar borttagen",
-    "An error occurred while trying to delete the comment" : "Ett fel uppstod vid borttagning av kommentaren",
-    "An error occurred while trying to create the comment" : "Ett fel uppstod vid skapande av kommentaren"
+    "Comment deleted" : "Kommentaren har tagits bort",
+    "An error occurred while trying to delete the comment" : "Ett fel uppstod när kommentaren skulle tas bort",
+    "An error occurred while trying to create the comment" : "Ett fel uppstod när kommentaren skulle skapas"
 },
 "nplurals=2; plural=(n != 1);");

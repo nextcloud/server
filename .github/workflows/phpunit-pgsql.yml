@@ -24,10 +24,12 @@ jobs:
         include:
           - postgres-versions: '15'
             php-versions: '8.3'
+            partitioning: true
           - postgres-versions: '19'
             php-versions: '8.6'
+            partitioning: false
 
-    name: PostgreSQL ${{ matrix.postgres-versions }} (PHP ${{ matrix.php-versions }}) - database tests
+    name: PostgreSQL ${{ matrix.postgres-versions }} (PHP ${{ matrix.php-versions }})${{ case(matrix.partitioning, ' Partitioning', '') }} - database tests
 
     services:
       cache:
@@ -81,8 +83,52 @@ jobs:
           NC_debug=true ./occ testing:prepare-ci
           php -f tests/enable_all.php
 
-      - name: PHPUnit database tests
+      - name: Enable partitioning for oc_filecache
+        if: ${{ matrix.partitioning }}
+        env:
+          DB_PORT: 4444
+          PGPASSWORD: rootpassword
+        run: |
+          FILECACHE_SCHEMA=$(pg_dump -h 127.0.0.1 -p $DB_PORT -U root -d nextcloud --table oc_filecache --schema-only)
+          FILECACHE_DATA=$(pg_dump -h 127.0.0.1 -p $DB_PORT -U root -d nextcloud --table oc_filecache --data-only)
+
+          # add `PARTITION BY HASH (storage)`
+          FIND="checksum character varying(255) DEFAULT NULL::character varying
+          )"
+          REPLACE="checksum character varying(255) DEFAULT NULL::character varying) PARTITION BY HASH (storage)"
+          MODIFIED_SCHEMA=${FILECACHE_SCHEMA/$FIND/$REPLACE}
+
+          # change primary key to include `storage`
+          FIND="PRIMARY KEY (fileid)"
+          REPLACE="PRIMARY KEY (fileid, storage)"
+          MODIFIED_SCHEMA=${MODIFIED_SCHEMA/$FIND/$REPLACE}
+
+          # import modified schema, add partition tables and restore data
+          psql -h 127.0.0.1 -p $DB_PORT -U root -d nextcloud -c 'drop table oc_filecache'
+          echo "$MODIFIED_SCHEMA" | psql -h 127.0.0.1 -p $DB_PORT -U root -d nextcloud
+          psql -h 127.0.0.1 -p $DB_PORT -U root -d nextcloud -c 'CREATE TABLE public.oc_filecache_p0 PARTITION OF public.oc_filecache FOR VALUES WITH (MODULUS 4, REMAINDER 0);'
+          psql -h 127.0.0.1 -p $DB_PORT -U root -d nextcloud -c 'CREATE TABLE public.oc_filecache_p1 PARTITION OF public.oc_filecache FOR VALUES WITH (MODULUS 4, REMAINDER 1);'
+          psql -h 127.0.0.1 -p $DB_PORT -U root -d nextcloud -c 'CREATE TABLE public.oc_filecache_p2 PARTITION OF public.oc_filecache FOR VALUES WITH (MODULUS 4, REMAINDER 2);'
+          psql -h 127.0.0.1 -p $DB_PORT -U root -d nextcloud -c 'CREATE TABLE public.oc_filecache_p3 PARTITION OF public.oc_filecache FOR VALUES WITH (MODULUS 4, REMAINDER 3);'
+          echo "$FILECACHE_DATA" | psql -h 127.0.0.1 -p $DB_PORT -U root -d nextcloud
+          psql -h 127.0.0.1 -p $DB_PORT -U root -d nextcloud -c "SELECT setval('oc_filecache_fileid_seq', (select max(fileid) from oc_filecache))"
+
+          # show table status
+          psql -h 127.0.0.1 -p $DB_PORT -U root -d nextcloud -c '\d+ oc_filecache'
+
+      - name: PHPUnit
         run: composer run test:db -- --log-junit junit.xml
+        env:
+          DB_ROOT_USER: root
+          DB_ROOT_PASS: rootpassword
+
+      - name: Show partition info
+        if: ${{ matrix.partitioning }}
+        env:
+          DB_PORT: 4444
+          PGPASSWORD: rootpassword
+        run: |
+          psql -h 127.0.0.1 -p $DB_PORT -U root -d nextcloud -c "SELECT schemaname,relname,n_live_tup FROM pg_stat_user_tables where relname like 'oc_filecache_%' ORDER BY relname DESC"
 
       - name: Print logs
         if: always()

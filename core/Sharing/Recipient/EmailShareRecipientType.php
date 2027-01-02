@@ -35,12 +35,21 @@ final class EmailShareRecipientType extends AShareRecipientTypeSearchCollaborato
 	}
 
 	#[\Override]
-	public function validateRecipient(string $recipient): bool {
+	public function validateRecipient(string $recipient, ?string $instance): bool {
+		if ($instance !== null) {
+			return false;
+		}
+
 		return $this->emailValidator->isValid($recipient);
 	}
 
 	#[\Override]
 	public function getRecipients(?IUser $currentUser, mixed $arguments): array {
+		return [];
+	}
+
+	#[\Override]
+	public function getUsers(string $recipient): array {
 		return [];
 	}
 
@@ -60,7 +69,7 @@ final class EmailShareRecipientType extends AShareRecipientTypeSearchCollaborato
 	}
 
 	#[\Override]
-	public function getRecipientInteractionReceiver(string $recipient): InteractionReceiver {
+	public function getRecipientInteractionReceiver(string $recipient, ?string $instance): InteractionReceiver {
 		return new EmailReceiver($recipient);
 	}
 

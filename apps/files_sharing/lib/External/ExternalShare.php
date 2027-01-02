@@ -10,11 +10,13 @@ declare(strict_types=1);
 namespace OCA\Files_Sharing\External;
 
 use OC\Files\Filesystem;
+use OC\Lockdown\LockdownManager;
 use OCA\Files_Sharing\ResponseDefinitions;
 use OCP\AppFramework\Db\SnowflakeAwareEntity;
 use OCP\DB\Types;
 use OCP\IGroup;
 use OCP\IUser;
+use OCP\Server;
 use OCP\Share\IShare;
 
 /**
@@ -107,7 +109,8 @@ class ExternalShare extends SnowflakeAwareEntity implements \JsonSerializable {
 			'share_type' => $this->getShareType() ?? IShare::TYPE_USER, // unfortunately nullable on the DB level, but never null.
 			'remote' => $this->getRemote(),
 			'remote_id' => $this->getRemoteId(),
-			'refresh_token' => $this->getRefreshToken(),
+			// The remote server accepts this secret without checking our scopes
+			'refresh_token' => Server::get(LockdownManager::class)->isScoped() ? '' : $this->getRefreshToken(),
 			'name' => $this->getName(),
 			'owner' => $this->getOwner(),
 			'user' => $this->getUser(),
@@ -126,7 +129,6 @@ class ExternalShare extends SnowflakeAwareEntity implements \JsonSerializable {
 
 	/**
 	 * @internal For unit tests
-	 * @return ExternalShare
 	 */
 	public function clone(): self {
 		$newShare = new ExternalShare();

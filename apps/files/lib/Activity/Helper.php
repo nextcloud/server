@@ -65,7 +65,6 @@ class Helper {
 	 * Returns an array with the favorites
 	 *
 	 * @param string $user
-	 * @return array
 	 * @throws \RuntimeException when too many or no favorites where found
 	 */
 	public function getFavoriteFilePaths(string $user): array {

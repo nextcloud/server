@@ -9,8 +9,10 @@ declare(strict_types=1);
 
 namespace OCA\OAuth2\Tests\Controller;
 
+use OC\Authentication\Exceptions\TokenMaxLifetimeExpiredException;
 use OC\Authentication\Token\IProvider as TokenProvider;
 use OC\Authentication\Token\PublicKeyToken;
+use OC\Authentication\Token\TokenOrigin;
 use OCA\OAuth2\Controller\OauthApiController;
 use OCA\OAuth2\Db\AccessToken;
 use OCA\OAuth2\Db\AccessTokenMapper;
@@ -219,6 +221,264 @@ final class OauthApiControllerTest extends TestCase {
 		$this->assertEquals($expected, $this->oauthApiController->getToken('authorization_code', 'validcode', null, null, null));
 	}
 
+	public function testGetTokenPkceRequiresVerifier(): void {
+		$expected = new JSONResponse([
+			'error' => 'invalid_request',
+		], Http::STATUS_BAD_REQUEST);
+		$expected->throttle(['invalid_request' => 'code_verifier_required']);
+
+		$codeChallenge = str_repeat('a', 43);
+
+		$accessToken = new AccessToken();
+		$accessToken->clientId = 42;
+		$accessToken->codeCreatedAt = 100;
+		$accessToken->codeChallenge = $codeChallenge;
+
+		$this->accessTokenMapper->method('getByCode')
+			->with('validcode')
+			->willReturn($accessToken);
+
+		$dateNow = (new \DateTimeImmutable())->setTimestamp(101);
+		$this->timeFactory->method('now')
+			->willReturn($dateNow);
+
+		$this->arrangeAuthenticatedClient();
+
+		$this->assertEquals($expected, $this->oauthApiController->getToken('authorization_code', 'validcode', null, 'clientId', 'clientSecret'));
+	}
+
+	public function testGetTokenPkceRejectsInvalidVerifierFormat(): void {
+		$expected = new JSONResponse([
+			'error' => 'invalid_grant',
+		], Http::STATUS_BAD_REQUEST);
+		$expected->throttle(['invalid_grant' => 'invalid_code_verifier']);
+
+		$codeChallenge = str_repeat('a', 43);
+
+		$accessToken = new AccessToken();
+		$accessToken->clientId = 42;
+		$accessToken->codeCreatedAt = 100;
+		$accessToken->codeChallenge = $codeChallenge;
+
+		$this->accessTokenMapper->method('getByCode')
+			->with('validcode')
+			->willReturn($accessToken);
+
+		$dateNow = (new \DateTimeImmutable())->setTimestamp(101);
+		$this->timeFactory->method('now')
+			->willReturn($dateNow);
+
+		$this->arrangeAuthenticatedClient();
+
+		$this->assertEquals($expected, $this->oauthApiController->getToken('authorization_code', 'validcode', null, 'clientId', 'clientSecret', 'short'));
+	}
+
+	public function testGetTokenPkceRejectsVerifierWithTrailingNewline(): void {
+		$expected = new JSONResponse([
+			'error' => 'invalid_grant',
+		], Http::STATUS_BAD_REQUEST);
+		$expected->throttle(['invalid_grant' => 'invalid_code_verifier']);
+
+		$accessToken = new AccessToken();
+		$accessToken->clientId = 42;
+		$accessToken->codeCreatedAt = 100;
+		$accessToken->codeChallenge = str_repeat('a', 43);
+
+		$this->accessTokenMapper->method('getByCode')
+			->with('validcode')
+			->willReturn($accessToken);
+
+		$dateNow = (new \DateTimeImmutable())->setTimestamp(101);
+		$this->timeFactory->method('now')
+			->willReturn($dateNow);
+
+		$this->arrangeAuthenticatedClient();
+
+		$this->assertEquals($expected, $this->oauthApiController->getToken('authorization_code', 'validcode', null, 'clientId', 'clientSecret', str_repeat('a', 43) . "\n"));
+	}
+
+	public function testGetTokenRejectsVerifierWithoutChallenge(): void {
+		// The authorization request had no code challenge, so a code verifier must not be accepted
+		$expected = new JSONResponse([
+			'error' => 'invalid_grant',
+		], Http::STATUS_BAD_REQUEST);
+		$expected->throttle(['invalid_grant' => 'unexpected_code_verifier']);
+
+		$accessToken = new AccessToken();
+		$accessToken->clientId = 42;
+		$accessToken->codeCreatedAt = 100;
+
+		$this->accessTokenMapper->method('getByCode')
+			->with('validcode')
+			->willReturn($accessToken);
+
+		$dateNow = (new \DateTimeImmutable())->setTimestamp(101);
+		$this->timeFactory->method('now')
+			->willReturn($dateNow);
+
+		$this->arrangeAuthenticatedClient();
+
+		$this->assertEquals($expected, $this->oauthApiController->getToken('authorization_code', 'validcode', null, 'clientId', 'clientSecret', str_repeat('a', 43)));
+	}
+
+	public function testGetTokenChecksClientBeforePkce(): void {
+		// A caller that cannot authenticate as the client must not learn whether the verifier matches
+		$expected = new JSONResponse([
+			'error' => 'invalid_client',
+		], Http::STATUS_BAD_REQUEST);
+		$expected->throttle(['invalid_client' => 'client ID or secret does not match']);
+
+		$accessToken = new AccessToken();
+		$accessToken->clientId = 42;
+		$accessToken->codeCreatedAt = 100;
+		$accessToken->codeChallenge = str_repeat('a', 43);
+
+		$this->accessTokenMapper->method('getByCode')
+			->with('validcode')
+			->willReturn($accessToken);
+
+		$dateNow = (new \DateTimeImmutable())->setTimestamp(101);
+		$this->timeFactory->method('now')
+			->willReturn($dateNow);
+
+		$client = new Client();
+		$client->clientIdentifier = 'clientId';
+		$client->secret = bin2hex('hashedClientSecret');
+		$this->clientMapper->method('getByUid')
+			->with(42)
+			->willReturn($client);
+		$this->crypto
+			->method('calculateHMAC')
+			->with('wrongSecret')
+			->willReturn('otherHash');
+
+		$this->assertEquals($expected, $this->oauthApiController->getToken('authorization_code', 'validcode', null, 'clientId', 'wrongSecret', str_repeat('b', 43)));
+	}
+
+	public function testGetTokenPkceS256VerifierMismatch(): void {
+		$expected = new JSONResponse([
+			'error' => 'invalid_grant',
+		], Http::STATUS_BAD_REQUEST);
+		$expected->throttle(['invalid_grant' => 'pkce_verification_failed']);
+
+		$accessToken = new AccessToken();
+		$accessToken->clientId = 42;
+		$accessToken->codeCreatedAt = 100;
+		$accessToken->codeChallenge = 'expected-challenge';
+
+		$this->accessTokenMapper->method('getByCode')
+			->with('validcode')
+			->willReturn($accessToken);
+
+		$dateNow = (new \DateTimeImmutable())->setTimestamp(101);
+		$this->timeFactory->method('now')
+			->willReturn($dateNow);
+
+		$this->arrangeAuthenticatedClient();
+
+		$this->assertEquals($expected, $this->oauthApiController->getToken('authorization_code', 'validcode', null, 'clientId', 'clientSecret', str_repeat('b', 43)));
+	}
+
+	public function testGetTokenPkceS256VerifierMatch(): void {
+		$codeVerifier = str_repeat('a', 43);
+		$codeChallenge = rtrim(strtr(base64_encode(hash('sha256', $codeVerifier, true)), '+/', '-_'), '=');
+
+		$accessToken = new AccessToken();
+		$accessToken->id = 21;
+		$accessToken->clientId = 42;
+		$accessToken->tokenId = 1337;
+		$accessToken->encryptedToken = 'encryptedToken';
+		$accessToken->codeCreatedAt = 100;
+		$accessToken->codeChallenge = $codeChallenge;
+
+		$this->accessTokenMapper->method('getByCode')
+			->with('validcode')
+			->willReturn($accessToken);
+
+		$dateNow = (new \DateTimeImmutable())->setTimestamp(101);
+		$this->timeFactory->method('now')
+			->willReturn($dateNow);
+
+		$client = new Client();
+		$client->clientIdentifier = 'clientId';
+		$client->secret = bin2hex('hashedClientSecret');
+		$this->clientMapper->method('getByUid')
+			->with(42)
+			->willReturn($client);
+
+		$this->db->expects($this->once())
+			->method('beginTransaction');
+
+		$this->db->expects($this->once())
+			->method('commit');
+
+		$this->db->expects($this->never())
+			->method('rollBack');
+
+		$this->tokenProvider->expects($this->never())
+			->method('invalidateToken');
+
+		$this->crypto
+			->method('decrypt')
+			->with('encryptedToken', 'validcode')
+			->willReturn('decryptedToken');
+
+		$this->crypto
+			->method('calculateHMAC')
+			->with('clientSecret')
+			->willReturn('hashedClientSecret');
+
+		$appToken = new PublicKeyToken();
+		$appToken->setUid('userId');
+		$this->tokenProvider->method('getTokenById')
+			->with(1337)
+			->willThrowException(new ExpiredTokenException($appToken));
+
+		$this->secureRandom->method('generate')
+			->willReturnCallback(fn (int $len): string => 'random' . $len);
+
+		$this->tokenProvider->expects($this->once())
+			->method('rotate')
+			->with(
+				$appToken,
+				'decryptedToken',
+				'random72'
+			)->willReturn($appToken);
+
+		$this->time->method('getTime')
+			->willReturn(1000);
+
+		$this->tokenProvider->expects($this->once())
+			->method('updateToken')
+			->with(
+				$this->callback(fn (PublicKeyToken $token): bool => $token->getExpires() === 4600)
+			);
+
+		$this->crypto->method('encrypt')
+			->with('random72', 'random128')
+			->willReturn('newEncryptedToken');
+
+		$this->accessTokenMapper->expects($this->once())
+			->method('rotateToken')
+			->with(
+				21,
+				'validcode',
+				'random128',
+				'newEncryptedToken',
+				'authorization_code',
+			)->willReturn(1);
+
+		$expected = new JSONResponse([
+			'access_token' => 'random72',
+			'token_type' => 'Bearer',
+			'expires_in' => 3600,
+			'refresh_token' => 'random128',
+			'user_id' => 'userId',
+		]);
+
+		$this->assertEquals($expected, $this->oauthApiController->getToken('authorization_code', 'validcode', null, 'clientId', 'clientSecret', $codeVerifier));
+	}
+
 	public function testRefreshTokenInvalidRefreshToken(): void {
 		$expected = new JSONResponse([
 			'error' => 'invalid_request',
@@ -323,7 +583,7 @@ final class OauthApiControllerTest extends TestCase {
 
 		$this->crypto
 			->method('decrypt')
-			->with('encryptedToken')
+			->with('encryptedToken', 'validrefresh')
 			->willReturn('decryptedToken');
 
 		$this->crypto
@@ -338,6 +598,51 @@ final class OauthApiControllerTest extends TestCase {
 		$this->accessTokenMapper->expects($this->once())
 			->method('delete')
 			->with($accessToken);
+
+		$this->assertEquals($expected, $this->oauthApiController->getToken('refresh_token', null, 'validrefresh', 'clientId', 'clientSecret'));
+	}
+
+	public function testRefreshTokenPastMaxLifetime(): void {
+		$expected = new JSONResponse([
+			'error' => 'invalid_grant',
+		], Http::STATUS_BAD_REQUEST);
+
+		$accessToken = new AccessToken();
+		$accessToken->clientId = 42;
+		$accessToken->tokenCount = 1;
+		$accessToken->tokenId = 1337;
+		$accessToken->encryptedToken = 'encryptedToken';
+
+		$this->accessTokenMapper->method('getByCode')
+			->with('validrefresh')
+			->willReturn($accessToken);
+
+		$client = new Client();
+		$client->clientIdentifier = 'clientId';
+		$client->secret = bin2hex('hashedClientSecret');
+		$this->clientMapper->method('getByUid')
+			->with(42)
+			->willReturn($client);
+
+		$this->crypto
+			->method('decrypt')
+			->with('encryptedToken')
+			->willReturn('decryptedToken');
+
+		$this->crypto
+			->method('calculateHMAC')
+			->with('clientSecret')
+			->willReturn('hashedClientSecret');
+
+		$this->tokenProvider->method('getTokenById')
+			->with(1337)
+			->willThrowException(new TokenMaxLifetimeExpiredException(new PublicKeyToken()));
+
+		$this->accessTokenMapper->expects($this->once())
+			->method('delete')
+			->with($accessToken);
+		$this->tokenProvider->expects($this->never())
+			->method('rotate');
 
 		$this->assertEquals($expected, $this->oauthApiController->getToken('refresh_token', null, 'validrefresh', 'clientId', 'clientSecret'));
 	}
@@ -363,7 +668,7 @@ final class OauthApiControllerTest extends TestCase {
 
 		$this->crypto
 			->method('decrypt')
-			->with('encryptedToken')
+			->with('encryptedToken', 'validrefresh')
 			->willReturn('decryptedToken');
 
 		$this->crypto
@@ -438,7 +743,7 @@ final class OauthApiControllerTest extends TestCase {
 		$this->assertEquals($expected, $this->oauthApiController->getToken('refresh_token', null, 'validrefresh', 'clientId', 'clientSecret'));
 	}
 
-	public function testRefreshTokenValidAppTokenBasicAuth(): void {
+	public function testRefreshTokenCloseToMaxLifetime(): void {
 		$accessToken = new AccessToken();
 		$accessToken->id = 21;
 		$accessToken->clientId = 42;
@@ -460,6 +765,103 @@ final class OauthApiControllerTest extends TestCase {
 		$this->crypto
 			->method('decrypt')
 			->with('encryptedToken')
+			->willReturn('decryptedToken');
+
+		$this->crypto
+			->method('calculateHMAC')
+			->with('clientSecret')
+			->willReturn('hashedClientSecret');
+
+		$appToken = new PublicKeyToken();
+		$appToken->setUid('userId');
+		$appToken->setMaxExpires(1600);
+		$this->tokenProvider->method('getTokenById')
+			->with(1337)
+			->willThrowException(new ExpiredTokenException($appToken));
+
+		$this->accessTokenMapper->expects($this->never())
+			->method('delete')
+			->with($accessToken);
+
+		$this->secureRandom->method('generate')
+			->willReturnCallback(fn (int $len): string => 'random' . $len);
+
+		$this->tokenProvider->expects($this->once())
+			->method('rotate')
+			->with(
+				$appToken,
+				'decryptedToken',
+				'random72'
+			)->willReturn($appToken);
+
+		$this->time->method('getTime')
+			->willReturn(1000);
+
+		$this->db->expects($this->once())
+			->method('beginTransaction');
+
+		$this->db->expects($this->once())
+			->method('commit');
+
+		$this->db->expects($this->never())
+			->method('rollBack');
+
+		$this->tokenProvider->expects($this->never())
+			->method('invalidateToken');
+
+		$this->tokenProvider->expects($this->once())
+			->method('updateToken')
+			->with(
+				$this->callback(fn (PublicKeyToken $token): bool => $token->getExpires() === 1600)
+			);
+
+		$this->crypto->method('encrypt')
+			->with('random72', 'random128')
+			->willReturn('newEncryptedToken');
+
+		$this->accessTokenMapper->expects($this->once())
+			->method('rotateToken')
+			->with(
+				21,
+				'validrefresh',
+				'random128',
+				'newEncryptedToken',
+				'refresh_token',
+			)->willReturn(1);
+
+		$expected = new JSONResponse([
+			'access_token' => 'random72',
+			'token_type' => 'Bearer',
+			'expires_in' => 600,
+			'refresh_token' => 'random128',
+			'user_id' => 'userId',
+		]);
+
+		$this->assertEquals($expected, $this->oauthApiController->getToken('refresh_token', null, 'validrefresh', 'clientId', 'clientSecret'));
+	}
+
+	public function testRefreshTokenValidAppTokenBasicAuth(): void {
+		$accessToken = new AccessToken();
+		$accessToken->id = 21;
+		$accessToken->clientId = 42;
+		$accessToken->tokenCount = 1;
+		$accessToken->tokenId = 1337;
+		$accessToken->encryptedToken = 'encryptedToken';
+
+		$this->accessTokenMapper->method('getByCode')
+			->with('validrefresh')
+			->willReturn($accessToken);
+
+		$client = new Client();
+		$client->clientIdentifier = 'clientId';
+		$client->secret = bin2hex('hashedClientSecret');
+		$this->clientMapper->method('getByUid')
+			->with(42)
+			->willReturn($client);
+
+		$this->crypto
+			->method('decrypt')
+			->with('encryptedToken', 'validrefresh')
 			->willReturn('decryptedToken');
 
 		$this->crypto
@@ -558,7 +960,7 @@ final class OauthApiControllerTest extends TestCase {
 
 		$this->crypto
 			->method('decrypt')
-			->with('encryptedToken')
+			->with('encryptedToken', 'validrefresh')
 			->willReturn('decryptedToken');
 
 		$this->crypto
@@ -659,7 +1061,7 @@ final class OauthApiControllerTest extends TestCase {
 
 		$this->crypto
 			->method('decrypt')
-			->with('encryptedToken')
+			->with('encryptedToken', 'validrefresh')
 			->willReturn('decryptedToken');
 
 		$this->crypto
@@ -718,6 +1120,19 @@ final class OauthApiControllerTest extends TestCase {
 	 * arrange a successful "refresh_token" exchange, shared by the secondary-push tests below.
 	 * returns the resulting app token, so tests can further configure push-related mocks.
 	 */
+	private function arrangeAuthenticatedClient(): void {
+		$client = new Client();
+		$client->clientIdentifier = 'clientId';
+		$client->secret = bin2hex('hashedClientSecret');
+		$this->clientMapper->method('getByUid')
+			->with(42)
+			->willReturn($client);
+		$this->crypto
+			->method('calculateHMAC')
+			->with('clientSecret')
+			->willReturn('hashedClientSecret');
+	}
+
 	private function arrangeSuccessfulTokenExchange(): PublicKeyToken {
 		$accessToken = new AccessToken();
 		$accessToken->id = 21;
@@ -1021,6 +1436,7 @@ final class OauthApiControllerTest extends TestCase {
 				IToken::DO_NOT_REMEMBER,
 				[IToken::SCOPE_FILESYSTEM => true],
 				4600,
+				TokenOrigin::OAuth2,
 			);
 
 		$this->assertEquals(new JSONResponse([]), $this->oauthApiController->pushToken('some.jwt.token'));

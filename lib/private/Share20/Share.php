@@ -124,6 +124,15 @@ class Share implements IShare {
 	}
 
 	#[Override]
+	public function getProviderId(): string {
+		if ($this->providerId === null) {
+			throw new \UnexpectedValueException;
+		}
+
+		return $this->providerId;
+	}
+
+	#[Override]
 	public function setNode(Node $node): self {
 		$this->fileId = null;
 		$this->nodeType = null;
@@ -441,8 +450,9 @@ class Share implements IShare {
 	 */
 	#[\Override]
 	public function isExpired() {
-		return $this->getExpirationDate() !== null
-			&& $this->getExpirationDate() <= new \DateTime();
+		$data = $this->getExpirationDate();
+		return $data !== null
+			&& \DateTimeImmutable::createFromInterface($data)->setTime(23, 59, 59) <= new \DateTimeImmutable();
 	}
 
 	/**

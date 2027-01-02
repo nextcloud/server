@@ -17,16 +17,20 @@ use NCU\Sharing\ShareAccessContext;
 use OC\Core\Sharing\Recipient\UserShareRecipientType;
 use OC\Sharing\SharingManager;
 use OC\User\Database;
+use OC\User\LazyUser;
 use OCA\DAV\CardDAV\CardDavBackend;
 use OCA\DAV\CardDAV\ContactsManager;
 use OCA\DAV\CardDAV\SyncService;
 use OCP\Contacts\IManager;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IDBConnection;
+use OCP\Interaction\Receivers\RemoteUserReceiver;
+use OCP\Interaction\Receivers\UserReceiver;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Test\TestCase;
 
@@ -95,12 +99,52 @@ final class UserShareRecipientTypeTest extends TestCase {
 	}
 
 	public function testValidateRecipient(): void {
-		$this->assertTrue($this->recipientType->validateRecipient('user1'));
-		$this->assertFalse($this->recipientType->validateRecipient('invalid'));
+		$this->assertTrue($this->recipientType->validateRecipient('user1', null));
+		$this->assertFalse($this->recipientType->validateRecipient('invalid', null));
 	}
 
-	public function testGetRecipientValues(): void {
-		$this->assertEquals(['user1'], $this->recipientType->getRecipients($this->user1, null));
+	/**
+	 * @return list<array{non-empty-string, non-empty-string, bool}>
+	 */
+	public static function dataValidateRemoteRecipient(): array {
+		return [
+			['unknown', 'https://example.com', true],
+			['unknown', 'example.com', true],
+			['user1', 'example.com', true],
+			['unknown/x', 'example.com', false],
+			['unknown:x', 'example.com', false],
+			['unknown', '@', false],
+			['unknown', 'localhost', false],
+			['unknown', 'https://localhost', false],
+			['unknown', 'http://localhost', false],
+			['unknown', 'LOCALHOST', false],
+			['unknown', 'localhost/', false],
+		];
+	}
+
+	#[DataProvider(methodName: 'dataValidateRemoteRecipient')]
+	public function testValidateRemoteRecipient(string $recipient, string $instance, bool $expected): void {
+		/** @psalm-suppress ArgumentTypeCoercion */
+		$this->assertSame($expected, $this->recipientType->validateRecipient($recipient, $instance));
+	}
+
+	public function testGetRecipientInteractionReceiver(): void {
+		$receiver = $this->recipientType->getRecipientInteractionReceiver('user1', null);
+		$this->assertInstanceOf(UserReceiver::class, $receiver);
+		$this->assertSame('user1', $receiver->getID());
+
+		$receiver = $this->recipientType->getRecipientInteractionReceiver('user1', 'example.com');
+		$this->assertInstanceOf(RemoteUserReceiver::class, $receiver);
+		$this->assertSame('user1@example.com', $receiver->getID());
+	}
+
+	public function testGetRecipients(): void {
+		$this->assertEquals([$this->user1->getUID()], $this->recipientType->getRecipients($this->user1, null));
+	}
+
+	public function testGetUsers(): void {
+		/** @psalm-suppress ArgumentTypeCoercion, MixedReturnStatement */
+		$this->assertEquals([$this->user1], array_map(fn (LazyUser $user): IUser => $this->invokePrivate($user, 'getUser'), $this->recipientType->getUsers($this->user1->getUID())));
 	}
 
 	public function testGetRecipientDisplayName(): void {

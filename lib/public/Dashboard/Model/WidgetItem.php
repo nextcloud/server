@@ -16,7 +16,7 @@ use JsonSerializable;
  *
  * This class is used by IAPIWidget interface.
  * It represents an widget item data that can be provided to clients via the Dashboard API
- * @see IAPIWidget::getItems
+ * @see \OCP\Dashboard\IAPIWidget::getItems()
  *
  * @since 22.0.0
  *

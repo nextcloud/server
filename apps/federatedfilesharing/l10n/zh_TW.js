@@ -2,7 +2,7 @@ OC.L10N.register(
     "federatedfilesharing",
     {
     "Invalid Federated Cloud ID" : "無效的聯邦雲端 ID",
-    "Server to server sharing is not enabled on this server" : "伺服器對伺服器共享在這台伺服器上面並未啟用",
+    "Server to server sharing is not enabled on this server" : "伺服器對伺服器分享在這台伺服器上面並未啟用",
     "Couldn't establish a federated share." : "無法建立聯邦分享。",
     "Couldn't establish a federated share, maybe the password was wrong." : "無法建立聯邦分享，可能是密碼錯誤。",
     "Federated Share request sent, you will receive an invitation. Check your notifications." : "已傳送聯邦分享請求，您將會收到邀請。請檢查您的通知。",

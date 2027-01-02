@@ -13,7 +13,6 @@ namespace OCA\Provisioning_API\Controller;
 use InvalidArgumentException;
 use OC\AppFramework\Http\PaginationTrait;
 use OC\Authentication\Token\RemoteWipe;
-use OC\Files\Filesystem;
 use OC\Group\DisplayNameCache as GroupDisplayNameCache;
 use OC\Group\Group;
 use OC\KnownUser\KnownUserService;
@@ -38,6 +37,7 @@ use OCP\AppFramework\OCS\OCSNotFoundException;
 use OCP\AppFramework\OCSController;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\IRootFolder;
+use OCP\Files\ISetupManager;
 use OCP\Group\ISubAdmin;
 use OCP\HintException;
 use OCP\IAppConfig;
@@ -101,6 +101,7 @@ class UsersController extends AUserDataOCSController {
 		private IAppManager $appManager,
 		private IAppConfig $appConfig,
 		GroupDisplayNameCache $groupDisplayNameCache,
+		private ISetupManager $setupManager,
 	) {
 		parent::__construct(
 			$appName,
@@ -637,7 +638,7 @@ class UsersController extends AUserDataOCSController {
 
 			if ($groups !== []) {
 				// Make sure we init the Filesystem for the user, in case we need to init some group shares.
-				Filesystem::init($newUser, '');
+				$this->setupManager->setupForUser($newUser);
 			}
 
 			$this->logger->info('Successful addUser call with userid: ' . $userid, ['app' => 'ocs_api']);
@@ -927,6 +928,13 @@ class UsersController extends AUserDataOCSController {
 			}
 		}
 
+		// Collections disabled by the administrator can be edited by nobody, nor can their scope
+		$propertyName = str_ends_with($collectionName, self::SCOPE_SUFFIX)
+			? substr($collectionName, 0, -strlen(self::SCOPE_SUFFIX))
+			: $collectionName;
+		if (!$this->accountManager->isPropertyEnabled($propertyName)) {
+			throw new OCSException('', 103);
+		}
 		// Check if permitted to edit this field
 		if (!in_array($collectionName, $permittedFields, true)) {
 			throw new OCSException('', 103);
@@ -1169,9 +1177,7 @@ class UsersController extends AUserDataOCSController {
 
 		// Apply remaining changes — all fully validated, setters won't throw
 		if ($displayName !== null) {
-			// OC\User\User::setDisplayName() rejects empty strings (!empty check),
-			// so "clear display name" means "reset to userId" — the default.
-			$targetUser->setDisplayName($displayName !== '' ? $displayName : $userId);
+			$targetUser->setDisplayName($displayName);
 		}
 
 		if ($email !== null) {
@@ -1406,6 +1412,13 @@ class UsersController extends AUserDataOCSController {
 				// No rights
 				throw new OCSException('', OCSController::RESPOND_NOT_FOUND);
 			}
+		}
+		// Properties disabled by the administrator can be edited by nobody, nor can their scope
+		$propertyName = str_ends_with($key, self::SCOPE_SUFFIX)
+			? substr($key, 0, -strlen(self::SCOPE_SUFFIX))
+			: $key;
+		if (!$this->accountManager->isPropertyEnabled($propertyName)) {
+			throw new OCSException('', 113);
 		}
 		// Check if permitted to edit this field
 		if (!in_array($key, $permittedFields, true)) {

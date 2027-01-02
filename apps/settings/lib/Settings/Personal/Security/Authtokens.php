@@ -53,6 +53,16 @@ class Authtokens implements ISettings {
 
 		$this->initialState->provideInitialState('grantable_apps', $this->grantableApps->entries());
 
+		$this->initialState->provideInitialState(
+			'expired_token_retention',
+			$this->serverConfig->getSystemValueInt('token_auth_expired_token_retention', 60 * 60 * 24 * 7),
+		);
+
+		$this->initialState->provideInitialState(
+			'max_token_lifetime',
+			$this->serverConfig->getSystemValueInt('token_auth_max_lifetime', 0),
+		);
+
 		Util::addStyle(Application::APP_ID, 'personal-security-authtokens');
 		Util::addScript(Application::APP_ID, 'personal-security-authtokens');
 

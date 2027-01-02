@@ -115,6 +115,7 @@ abstract class APersonalInfoSettings implements ISettings {
 			'usage' => Util::humanFileSize($storageInfo['used']),
 			'usageRelative' => round($storageInfo['relative']),
 			'displayName' => $this->getProperty($account, IAccountManager::PROPERTY_DISPLAYNAME),
+			'displayLabel' => $user->getDisplayLabel(),
 			'statusMessage' => $statusMessage,
 			'emailMap' => $this->getEmailMap($account),
 			'phone' => $this->getProperty($account, IAccountManager::PROPERTY_PHONE),
@@ -151,6 +152,7 @@ abstract class APersonalInfoSettings implements ISettings {
 		];
 
 		$this->initialStateService->provideInitialState('profileEnabledGlobally', $this->profileManager->isProfileEnabled());
+		$this->initialStateService->provideInitialState('disabledAccountProperties', $this->accountManager->getDisabledProperties());
 		$this->initialStateService->provideInitialState('personalInfoParameters', $personalInfoParameters);
 		$this->initialStateService->provideInitialState('accountParameters', $accountParameters);
 		$this->initialStateService->provideInitialState('profileParameters', $profileParameters);
@@ -160,7 +162,6 @@ abstract class APersonalInfoSettings implements ISettings {
 
 	/**
 	 * Check if is fair use of free push service
-	 * @return boolean
 	 */
 	private function isFairUseOfFreePushService(): bool {
 		return $this->manager->isFairUseOfFreePushService();

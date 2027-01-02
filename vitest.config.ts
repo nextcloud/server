@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2025 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: CC0-1.0
  */
@@ -45,6 +45,7 @@ export default defineConfig({
 	test: {
 		include: [
 			'{apps,core}/**/*.{test,spec}.?(c|m)[jt]s?(x)',
+			'build/*.{test,spec}.?(c|m)[jt]s?(x)',
 		],
 		env: {
 			LANG: 'en_US',

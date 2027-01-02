@@ -43,7 +43,7 @@ use OCP\Security\Signature\Model\Signatory;
  *      listed in 'headers' and their value. Some elements (content-length date digest host) are mandatory
  *      to ensure authenticity override protection.
  *
- * This interface can be used to inject {@see SignatureManager} in your code:
+ * This interface can be used to inject {@see \OC\Security\Signature\SignatureManager} in your code:
  *
  * ```php
  *    public function __construct(

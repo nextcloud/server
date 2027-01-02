@@ -318,6 +318,8 @@
     "Shares from apps or other sources which are not included in internal or external shares." : "Shares from apps or other sources which are not included in internal or external shares.",
     "Type names, teams, federated cloud IDs" : "Type names, teams, federated cloud IDs",
     "Type names or teams" : "Type names or teams",
+    "Type names or federated cloud IDs" : "Type names or federated cloud IDs",
+    "Type names" : "Type names",
     "Type a federated cloud ID" : "Type a federated cloud ID",
     "Type an email" : "Type an email",
     "Type an email or federated cloud ID" : "Type an email or federated cloud ID",
@@ -421,7 +423,6 @@
     "Public link sharing is disabled by the administrator" : "Public link sharing is disabled by the administrator",
     "Sharing %1$s failed because the back end does not allow shares from type %2$s" : "Sharing %1$s failed because the back end does not allow shares from type %2$s",
     "Public upload disabled by the administrator" : "Public upload disabled by the administrator",
-    "Tokens must contain at least 1 character and may only contain letters, numbers, or a hyphen" : "Tokens must contain at least 1 character and may only contain letters, numbers, or a hyphen",
     "Remove email" : "Remove email",
     "Set the public share link token to something easy to remember or generate a new token. It is not recommended to use a guessable token for shares which contain sensitive information." : "Set the public share link token to something easy to remember or generate a new token. It is not recommended to use a guessable token for shares which contain sensitive information."
 },"pluralForm" :"nplurals=2; plural=(n != 1);"

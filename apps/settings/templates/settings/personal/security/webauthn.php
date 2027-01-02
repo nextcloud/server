@@ -6,7 +6,6 @@ declare(strict_types=1);
  */
 
 \OCP\Util::addScript('settings', 'personal-webauthn', 'core');
-\OCP\Util::addStyle('settings', 'personal-webauthn');
 
 ?>
 

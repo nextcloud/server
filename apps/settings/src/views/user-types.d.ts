@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2024 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -9,6 +9,7 @@
 export interface IUser {
 	id: string
 	displayname: string
+	displayLabel?: string
 	email: string | null
 	groups: string[]
 	subadmin: string[]

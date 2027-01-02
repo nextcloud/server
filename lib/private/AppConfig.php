@@ -1864,7 +1864,7 @@ class AppConfig implements IAppConfig {
 	 * manage ConfigLexicon behavior based on strictness set in IConfigLexicon
 	 *
 	 * @param Strictness|null $strictness
-	 * @param string $line
+	 * @param string $configAppKey
 	 *
 	 * @return bool TRUE if conflict can be fully ignored, FALSE if action should be not performed
 	 * @throws AppConfigUnknownKeyException if strictness implies exception

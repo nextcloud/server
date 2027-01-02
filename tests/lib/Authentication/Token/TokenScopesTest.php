@@ -81,6 +81,7 @@ class TokenScopesTest extends TestCase {
 			'nested array entry' => [[TokenScopes::KEY => ['dav:calendar:read', ['x']]]],
 			'empty scope' => [[TokenScopes::KEY => ['']]],
 			'scope too long' => [[TokenScopes::KEY => [str_repeat('a', 65)]]],
+			'invalid UTF-8' => [[TokenScopes::KEY => ["x:\xff"]]],
 			'too many scopes' => [[TokenScopes::KEY => array_map(static fn (int $i) => 'app:' . $i, range(1, 101))]],
 			'non-bool filesystem' => [[IToken::SCOPE_FILESYSTEM => 'false']],
 		];

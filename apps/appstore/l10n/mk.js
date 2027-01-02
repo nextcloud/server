@@ -8,7 +8,11 @@ OC.L10N.register(
     "Groups" : "Групи",
     "Actions" : "Акции",
     "Show details" : "Прикажи детали",
-    "Grid view" : "Мрежа",
+    "Switch to list view" : "Прикажи поглед во листа",
+    "Switch to grid view" : "Прикажи поглед во мрежа",
+    "Relevance" : "Релевантност",
+    "Rating" : "Рејтинг",
+    "Sort by" : "Сортирај по",
     "Cancel" : "Откажи",
     "Disable office suites" : "Оневозможи Office пакети",
     "installed" : "инсталирано",
@@ -81,6 +85,7 @@ OC.L10N.register(
     "Best security: documents never leave your server" : "Најголема безбедност: Документите никогаш не го напуштаат серверот",
     "Best ODF compatibility" : "Најдобра ODF компатибилност",
     "Best support for legacy files" : "Најдобра поддршка за застарени датотеки",
-    "An error occurred during the request. Unable to proceed." : "Настана грешка во процесот. Не може да продолжи."
+    "An error occurred during the request. Unable to proceed." : "Настана грешка во процесот. Не може да продолжи.",
+    "Grid view" : "Мрежа"
 },
 "nplurals=2; plural=(n % 10 == 1 && n % 100 != 11) ? 0 : 1;");

@@ -484,6 +484,7 @@ Feature: federated
 		When User "user0" from server "LOCAL" shares "/textfile0.txt" with user "userfed2" from server "REMOTE"
 		Then the OCS status code should be "100"
 		And the HTTP status code should be "200"
+		Given Using server "LOCAL"
 		And sending "GET" to "/apps/files_sharing/api/v1/shares?shared_with_me=false"
 		And the list of returned shares has 1 shares
 		Given Using server "REMOTE"
@@ -540,6 +541,7 @@ Feature: federated
 		When User "user0" from server "LOCAL" shares "/textfile0.txt" with user "userfed1" from server "REMOTE"
 		Then the OCS status code should be "100"
 		And the HTTP status code should be "200"
+		Given Using server "LOCAL"
 		And sending "GET" to "/apps/files_sharing/api/v1/shares?shared_with_me=false"
 		And the list of returned shares has 1 shares
 		Given Using server "REMOTE"

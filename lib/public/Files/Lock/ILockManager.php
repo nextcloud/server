@@ -26,7 +26,7 @@ interface ILockManager extends ILockProvider {
 	 *
 	 * @throws PreConditionNotMetException if a lock provider is already registered
 	 * @since 24.0.0
-	 * @deprecated 30.0.0 Use registerLazyLockProvider
+	 * @deprecated 30.0.0 Use {@see \OCP\Files\Lock\ILockManager::registerLazyLockProvider()}
 	 */
 	public function registerLockProvider(ILockProvider $lockProvider): void;
 

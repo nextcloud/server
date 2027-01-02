@@ -13,7 +13,7 @@ use OCP\AppFramework\Attribute\Consumable;
 /**
  * list of preset to handle the default behavior of the instance
  *
- * @see Entry::preset
+ * @see Entry::getDefault()
  *
  * - **Preset::LARGE** - Large size organisation (> 50k accounts)
  * - **Preset::MEDIUM** - Medium size organisation (> 100 accounts)

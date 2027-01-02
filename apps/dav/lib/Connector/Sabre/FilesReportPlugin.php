@@ -311,6 +311,10 @@ class FilesReportPlugin extends ServerPlugin {
 	 * @return Response[]
 	 */
 	public function prepareResponses($filesUri, $requestedProps, $nodes) {
+		if ($nodes !== []) {
+			$this->server->emit('preloadProperties', [$nodes, $requestedProps]);
+		}
+
 		$responses = [];
 		foreach ($nodes as $node) {
 			$propFind = new PropFind($filesUri . $node->getPath(), $requestedProps);

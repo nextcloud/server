@@ -110,6 +110,7 @@ export default {
 			error: '',
 			loading: false,
 			done: false,
+			isVisible: false,
 
 			offset: 0,
 			comments: [],
@@ -145,12 +146,23 @@ export default {
 		t,
 
 		async onVisibilityChange(isVisible) {
-			if (isVisible) {
-				try {
-					await markCommentsAsRead(this.resourceType, this.currentResourceId, new Date())
-				} catch (e) {
-					showError(e.message || t('comments', 'Failed to mark comments as read'))
-				}
+			this.isVisible = isVisible
+			await this.markAsRead()
+		},
+
+		/**
+		 * Mark the comments as read once they are shown: the tab is visible
+		 * and the first page of comments is loaded
+		 */
+		async markAsRead() {
+			if (!this.isVisible || this.offset === 0) {
+				return
+			}
+
+			try {
+				await markCommentsAsRead(this.resourceType, this.currentResourceId, new Date())
+			} catch (e) {
+				showError(e.message || t('comments', 'Failed to mark comments as read'))
 			}
 		},
 
@@ -186,15 +198,15 @@ export default {
 		 */
 		async getComments() {
 			// Cancel any ongoing request
-			this.cancelRequest('cancel')
+			this.cancelRequest()
+
+			// Init cancellable request
+			const { request, abort } = cancelableRequest(getComments)
+			this.cancelRequest = abort
 
 			try {
 				this.loading = true
 				this.error = ''
-
-				// Init cancellable request
-				const { request, abort } = cancelableRequest(getComments)
-				this.cancelRequest = abort
 
 				// Fetch comments
 				const { data: comments } = await request({
@@ -219,15 +231,23 @@ export default {
 				this.comments = [...this.comments, ...comments]
 
 				// Increase offset for next fetch
+				const isFirstPage = this.offset === 0
 				this.offset += DEFAULT_LIMIT
+
+				if (isFirstPage) {
+					this.markAsRead()
+				}
 			} catch (error) {
-				if (error.message === 'cancel') {
+				// A newer request replaced this one and owns the state now
+				if (this.cancelRequest !== abort) {
 					return
 				}
 				this.error = t('comments', 'Unable to load the comments list')
 				logger.error('Error loading the comments list', { error })
 			} finally {
-				this.loading = false
+				if (this.cancelRequest === abort) {
+					this.loading = false
+				}
 			}
 		},
 

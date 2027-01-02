@@ -17,6 +17,8 @@ use OCA\DAV\CalDAV\Federation\FederatedCalendarEntity;
 use OCA\DAV\CalDAV\Federation\FederatedCalendarMapper;
 use OCA\DAV\CalDAV\Sharing\Backend;
 use OCA\DAV\Connector\Sabre\Principal;
+use OCA\DAV\DAV\CustomPropertiesBackend;
+use OCA\DAV\DAV\CustomPropertiesService;
 use OCA\DAV\DAV\Sharing\IShareable;
 use OCA\DAV\Events\CachedCalendarObjectCreatedEvent;
 use OCA\DAV\Events\CachedCalendarObjectDeletedEvent;
@@ -45,6 +47,7 @@ use OCP\Calendar\Exceptions\CalendarException;
 use OCP\DB\Exception;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\IAppConfig;
 use OCP\ICache;
 use OCP\ICacheFactory;
 use OCP\IConfig;
@@ -223,8 +226,10 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 		private LoggerInterface $logger,
 		private IEventDispatcher $dispatcher,
 		private IConfig $config,
+		private IAppConfig $appConfig,
 		private Sharing\Backend $calendarSharingBackend,
 		private FederatedCalendarMapper $federatedCalendarMapper,
+		private CustomPropertiesService $customPropertiesService,
 		ICacheFactory $cacheFactory,
 		private bool $legacyEndpoint = false,
 	) {
@@ -422,7 +427,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			$readOnlyPropertyName = '{' . \OCA\DAV\DAV\Sharing\Plugin::NS_OWNCLOUD . '}read-only';
 			while ($row = $results->fetchAssociative()) {
 				$row['principaluri'] = (string)$row['principaluri'];
-				if ($row['principaluri'] === $principalUri) {
+				if ($row['principaluri'] === $principalUri || $this->isHiddenDisabledUserShare($row['principaluri'])) {
 					continue;
 				}
 
@@ -466,7 +471,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			}
 			$result->closeCursor();
 
-			return array_values($calendars);
+			return $this->addAdditionalPropertiesToCalendars(array_values($calendars));
 		}, $this->db);
 	}
 
@@ -515,7 +520,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			}
 		}
 		$stmt->closeCursor();
-		return array_values($calendars);
+		return $this->addAdditionalPropertiesToCalendars(array_values($calendars));
 	}
 
 	/**
@@ -683,12 +688,13 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 		$calendar = $this->addOwnerPrincipalToCalendar($calendar);
 		$calendar = $this->addResourceTypeToCalendar($row, $calendar);
 
+		[$calendar] = $this->addAdditionalPropertiesToCalendars([$calendar]);
+
 		return $calendar;
 	}
 
 	/**
 	 * @psalm-return CalendarInfo|null
-	 * @return array|null
 	 */
 	public function getCalendarById(int $calendarId): ?array {
 		$fields = array_column($this->propertyMap, 0);
@@ -1142,7 +1148,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 *
 	 * @param mixed $calendarId
 	 * @param int $calendarType
-	 * @return array
 	 */
 	#[\Override]
 	public function getCalendarObjects($calendarId, $calendarType = self::CALENDAR_TYPE_CALENDAR): array {
@@ -1209,7 +1214,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 *     plus calendars shared with those delegators (transitively).
 	 *
 	 * @param string $principalUri
-	 * @return array
 	 * @throws Exception
 	 */
 	public function getDeletedCalendarObjectsByPrincipal(string $principalUri): array {
@@ -1273,6 +1277,9 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 
 		$stmt = $select->executeQuery();
 		while ($row = $stmt->fetchAssociative()) {
+			if ($this->isHiddenDisabledUserShare((string)$row['calendarprincipaluri'])) {
+				continue;
+			}
 			$effective = $this->effectiveAccess((int)$row['shareaccess'], $proxyOverlay);
 			if ($this->resultHasMorePermissiveEntry($result, $row['id'], $effective)) {
 				continue;
@@ -1380,6 +1387,24 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	}
 
 	/**
+	 * Whether a calendar shared by the given owner has to be hidden from its
+	 * sharees, because the owner account is disabled and the
+	 * `files_sharing/hide_disabled_user_shares` setting is enabled.
+	 */
+	private function isHiddenDisabledUserShare(string $ownerPrincipalUri): bool {
+		if (!$this->appConfig->getValueBool('files_sharing', 'hide_disabled_user_shares', true)) {
+			return false;
+		}
+
+		[$prefix, $name] = Uri\split($ownerPrincipalUri);
+		if ($prefix !== 'principals/users') {
+			return false;
+		}
+
+		return $this->userManager->get((string)$name)?->isEnabled() === false;
+	}
+
+	/**
 	 * Add joins and WHERE conditions to $query to restrict results to calendars
 	 * shared with any of $principals, excluding calendars explicitly unshared and
 	 * calendars owned by $principalUri (already covered by the owned query).
@@ -1412,7 +1437,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * @param mixed $calendarId
 	 * @param string $objectUri
 	 * @param int $calendarType
-	 * @return array|null
 	 */
 	#[\Override]
 	public function getCalendarObject($calendarId, $objectUri, int $calendarType = self::CALENDAR_TYPE_CALENDAR): ?array {
@@ -1469,7 +1493,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * @param mixed $calendarId
 	 * @param string[] $uris
 	 * @param int $calendarType
-	 * @return array
 	 */
 	#[\Override]
 	public function getMultipleCalendarObjects($calendarId, array $uris, $calendarType = self::CALENDAR_TYPE_CALENDAR): array {
@@ -1717,7 +1740,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * @param int $targetCalendarId
 	 * @param string $tragetObjectUri
 	 * @param int $calendarType
-	 * @return bool
 	 * @throws Exception
 	 */
 	public function moveCalendarObject(string $sourcePrincipalUri, int $sourceObjectId, string $targetPrincipalUri, int $targetCalendarId, string $tragetObjectUri, int $calendarType = self::CALENDAR_TYPE_CALENDAR): bool {
@@ -1980,7 +2002,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * @param mixed $calendarId
 	 * @param array $filters
 	 * @param int $calendarType
-	 * @return array
 	 */
 	#[\Override]
 	public function calendarQuery($calendarId, array $filters, $calendarType = self::CALENDAR_TYPE_CALENDAR):array {
@@ -2765,7 +2786,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 *
 	 * @param int $id
 	 * @param string $principalUri
-	 * @return array|null
 	 */
 	public function getDeletedCalendarObjectByIdForPrincipal(int $id, string $principalUri): ?array {
 		// Visit every accessible path (self + delegators) and keep the most
@@ -2796,7 +2816,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * @param int $id
 	 * @param string $principalUri
 	 * @param int|null $proxyOverlay see collectDeletedCalendarObjectsForPrincipal.
-	 * @return array|null
 	 */
 	private function findDeletedCalendarObjectForPrincipal(int $id, string $principalUri, ?int $proxyOverlay): ?array {
 		[$principalUri, $principals] = $this->resolvePrincipal($principalUri);
@@ -2841,7 +2860,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 		$row = $stmt->fetchAssociative();
 		$stmt->closeCursor();
 
-		if (!$row) {
+		if (!$row || $this->isHiddenDisabledUserShare((string)$row['calendarprincipaluri'])) {
 			return null;
 		}
 
@@ -2936,14 +2955,19 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 					->andWhere($qb->expr()->eq('calendartype', $qb->createNamedParameter($calendarType)))
 					->andWhere($qb->expr()->isNull('deleted_at'));
 			} else {
+				// the highest id per uri is its most recent change, so only that row is returned
 				$qb = $this->db->getQueryBuilder();
-				$qb->select('uri', $qb->func()->max('operation'))
+				$latest = $this->db->getQueryBuilder();
+				$latest->selectAlias($latest->func()->max('id'), 'max_id')
 					->from('calendarchanges')
-					->where($qb->expr()->eq('calendarid', $qb->createNamedParameter($calendarId)))
-					->andWhere($qb->expr()->eq('calendartype', $qb->createNamedParameter($calendarType)))
-					->andWhere($qb->expr()->gte('synctoken', $qb->createNamedParameter($syncToken)))
-					->andWhere($qb->expr()->lt('synctoken', $qb->createNamedParameter($currentToken)))
+					->where($latest->expr()->eq('calendarid', $qb->createNamedParameter($calendarId)))
+					->andWhere($latest->expr()->eq('calendartype', $qb->createNamedParameter($calendarType)))
+					->andWhere($latest->expr()->gte('synctoken', $qb->createNamedParameter($syncToken)))
+					->andWhere($latest->expr()->lt('synctoken', $qb->createNamedParameter($currentToken)))
 					->groupBy('uri');
+				$qb->select('c.uri', 'c.operation')
+					->from('calendarchanges', 'c')
+					->innerJoin('c', $qb->createFunction('(' . $latest->getSQL() . ')'), 'latest', $qb->expr()->eq('c.id', 'latest.max_id'));
 			}
 			// evaluate if limit exists
 			if (is_numeric($limit)) {
@@ -2957,15 +2981,15 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			if ($initialSync) {
 				$result['added'] = $stmt->fetchFirstColumn();
 			} else {
-				// \PDO::FETCH_NUM is needed due to the inconsistent field names
-				// produced by doctrine for MAX() with different databases
+				// the query returns one row per uri, its most recent change
 				while ($entry = $stmt->fetchNumeric()) {
-					// assign uri (column 0) to appropriate mutation based on operation (column 1)
+					$uri = (string)$entry[0];
 					// forced (int) is needed as doctrine with OCI returns the operation field as string not integer
-					match ((int)$entry[1]) {
-						1 => $result['added'][] = $entry[0],
-						2 => $result['modified'][] = $entry[0],
-						3 => $result['deleted'][] = $entry[0],
+					$operation = (int)$entry[1];
+					match ($operation) {
+						1 => $result['added'][] = $uri,
+						2 => $result['modified'][] = $uri,
+						3 => $result['deleted'][] = $uri,
 						default => $this->logger->debug('Unknown calendar change operation detected')
 					};
 				}
@@ -3298,7 +3322,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 *
 	 * @param int $modifiedBefore
 	 * @param int $limit
-	 * @return void
 	 */
 	public function deleteOutdatedSchedulingObjects(int $modifiedBefore, int $limit): void {
 		$query = $this->db->getQueryBuilder();
@@ -3362,7 +3385,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * @param string[] $objectUris
 	 * @param int $operation 1 = add, 2 = modify, 3 = delete.
 	 * @param int $calendarType
-	 * @return void
 	 */
 	protected function addChanges(int $calendarId, array $objectUris, int $operation, int $calendarType = self::CALENDAR_TYPE_CALENDAR): void {
 		$this->cachedObjects = [];
@@ -3454,7 +3476,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 *   * uid - value of the UID property
 	 *
 	 * @param string $calendarData
-	 * @return array
 	 */
 	public function getDenormalizedData(string $calendarData): array {
 
@@ -3552,7 +3573,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 					}
 				}
 			}
-			// convert dates to timestamp and prevent negative values
+			// convert dates to timestamp
 			$firstOccurence = $startDate ? $startDate->getTimestamp() : 0;
 			$lastOccurence = $endDate ? $endDate->getTimestamp() : 0;
 			// Cover the floating range in every time zone, from UTC+14 to UTC-12
@@ -3562,8 +3583,8 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 					$lastOccurence += self::FLOATING_TIME_MAX_OFFSET_BEHIND;
 				}
 			}
-			$data['firstOccurence'] = $startDate ? max(0, $firstOccurence) : 0;
-			$data['lastOccurence'] = $endDate ? max(0, $lastOccurence) : 0;
+			$data['firstOccurence'] = $startDate ? $firstOccurence : 0;
+			$data['lastOccurence'] = $endDate ? $lastOccurence : 0;
 
 			return $data;
 		};
@@ -3987,7 +4008,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 * @param int $calendarId
 	 * @param string $uri
 	 * @param int $calendarType
-	 * @return int
 	 */
 	protected function getCalendarObjectId($calendarId, $uri, $calendarType):int {
 		$query = $this->db->getQueryBuilder();
@@ -4057,6 +4077,66 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	}
 
 	/**
+	 * Adds the properties the user whose calendar home a calendar is in has stored on it
+	 *
+	 * Only allow-listed properties with a valid value are applied: the enabled state on all
+	 * calendars, and on calendars shared with the user the properties a sharee can customize,
+	 * which override the owner's values.
+	 *
+	 * @param array[] $calendars
+	 * @return array[]
+	 */
+	private function addAdditionalPropertiesToCalendars(array $calendars): array {
+		$ownerPrincipalKey = '{' . \OCA\DAV\DAV\Sharing\Plugin::NS_OWNCLOUD . '}owner-principal';
+		$enabledKey = '{http://owncloud.org/ns}calendar-enabled';
+
+		$paths = [];
+		$calendarPaths = [];
+		foreach ($calendars as $key => $calendar) {
+			[$prefix, $userId] = Uri\split($calendar['principaluri']);
+			if ($prefix !== 'principals/users' && $prefix !== 'principals') {
+				continue;
+			}
+			$path = 'calendars/' . $userId . '/' . $calendar['uri'];
+			$paths[$userId][] = $path;
+			$calendarPaths[$key] = [$userId, $path];
+		}
+		if ($paths === []) {
+			return $calendars;
+		}
+
+		$properties = $this->customPropertiesService->getProperties($paths);
+		foreach ($calendarPaths as $key => [$userId, $path]) {
+			$calendar = $calendars[$key];
+			$allowedProperties = [$enabledKey];
+			if (isset($calendar[$ownerPrincipalKey]) && $calendar[$ownerPrincipalKey] !== $calendar['principaluri']) {
+				$allowedProperties = array_merge($allowedProperties, CustomPropertiesBackend::SHARED_CALENDAR_PROPERTIES);
+			}
+			foreach ($allowedProperties as $name) {
+				if (isset($properties[$userId][$path][$name]) && $this->isValidAdditionalProperty($name, $properties[$userId][$path][$name])) {
+					$calendar[$name] = $properties[$userId][$path][$name];
+				}
+			}
+			$calendars[$key] = $calendar;
+		}
+
+		return $calendars;
+	}
+
+	/**
+	 * Checks that a stored calendar property has the type its consumers expect
+	 */
+	private function isValidAdditionalProperty(string $name, mixed $value): bool {
+		return match ($name) {
+			'{urn:ietf:params:xml:ns:caldav}schedule-calendar-transp' => $value instanceof ScheduleCalendarTransp,
+			'{http://apple.com/ns/ical/}calendar-order' => is_numeric($value),
+			'{http://owncloud.org/ns}calendar-enabled',
+			'{http://nextcloud.com/ns}disable-alarm-notifications' => is_scalar($value),
+			default => is_string($value),
+		};
+	}
+
+	/**
 	 * adds information about an owner to the calendar data
 	 *
 	 */
@@ -4097,8 +4177,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 *
 	 * @param array $row
 	 * @param array $calendar
-	 *
-	 * @return array
 	 */
 	private function rowToCalendar($row, array $calendar): array {
 		foreach ($this->propertyMap as $xmlName => [$dbName, $type]) {
@@ -4116,8 +4194,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 *
 	 * @param array $row
 	 * @param array $subscription
-	 *
-	 * @return array
 	 */
 	private function rowToSubscription($row, array $subscription): array {
 		foreach ($this->subscriptionPropertyMap as $xmlName => [$dbName, $type]) {
@@ -4137,8 +4213,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 *
 	 * @param int $calendarId
 	 * @param string $principalUri owner of the calendar
-	 *
-	 * @return void
 	 */
 	protected function purgeCalendarInvitations(int $calendarId, string $principalUri): void {
 		$organizer = $this->getInvitationsOrganizer($principalUri);
@@ -4170,8 +4244,6 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	 *
 	 * @param string $eventId UID of the event
 	 * @param string $principalUri owner of the calendar the event is deleted from
-	 *
-	 * @return void
 	 */
 	protected function purgeObjectInvitations(string $eventId, string $principalUri): void {
 		$organizer = $this->getInvitationsOrganizer($principalUri);

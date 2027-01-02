@@ -320,6 +320,8 @@ OC.L10N.register(
     "Shares from apps or other sources which are not included in internal or external shares." : "Partages provenant d'applications ou d'autres sources qui ne sont pas inclus dans les partages internes ou externes.",
     "Type names, teams, federated cloud IDs" : "Tapez des noms, des équipes, ou des ID de cloud fédéré",
     "Type names or teams" : "Tapez des noms ou des équipes",
+    "Type names or federated cloud IDs" : "Tapez des noms ou des ID de cloud fédéré",
+    "Type names" : "Tapez des noms",
     "Type a federated cloud ID" : "Tapez un ID de cloud fédéré",
     "Type an email" : "Tapez un e-mail",
     "Type an email or federated cloud ID" : "Tapez un e-mail ou un ID de cloud fédéré",
@@ -423,7 +425,6 @@ OC.L10N.register(
     "Public link sharing is disabled by the administrator" : "Le partage par lien public a été désactivé par l’administrateur",
     "Sharing %1$s failed because the back end does not allow shares from type %2$s" : "Le partage de %1$s a échoué, car le serveur n’autorise pas les partages de type %2$s",
     "Public upload disabled by the administrator" : "Téléversement public désactivé par l’administrateur",
-    "Tokens must contain at least 1 character and may only contain letters, numbers, or a hyphen" : "Les jetons doivent contenir au moins un caractère et ne peuvent contenir que des lettres, des chiffres ou un trait d'union",
     "Remove email" : "Retirer l'e-mail",
     "Set the public share link token to something easy to remember or generate a new token. It is not recommended to use a guessable token for shares which contain sensitive information." : "Définissez un jeton de lien de partage public facile à mémoriser ou créez un nouveau jeton. Il n'est pas recommandé d'utiliser un jeton facile à deviner pour les partages contenant des informations sensibles."
 },

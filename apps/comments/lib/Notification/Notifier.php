@@ -34,7 +34,6 @@ class Notifier implements INotifier {
 	/**
 	 * Identifier of the notifier, only use [a-z0-9_]
 	 *
-	 * @return string
 	 * @since 17.0.0
 	 */
 	#[\Override]
@@ -45,7 +44,6 @@ class Notifier implements INotifier {
 	/**
 	 * Human readable name describing the notifier
 	 *
-	 * @return string
 	 * @since 17.0.0
 	 */
 	#[\Override]
@@ -56,7 +54,6 @@ class Notifier implements INotifier {
 	/**
 	 * @param INotification $notification
 	 * @param string $languageCode The code of the language that should be used to prepare the notification
-	 * @return INotification
 	 * @throws UnknownNotificationException When the notification was not prepared by a notifier
 	 * @throws AlreadyProcessedException When the notification is not needed anymore and should be deleted
 	 * @since 9.0.0
@@ -88,14 +85,23 @@ class Notifier implements INotifier {
 				if ($parameters[0] !== 'files') {
 					throw new UnknownNotificationException('Unsupported comment object');
 				}
-				$userFolder = $this->rootFolder->getUserFolder($notification->getUser());
+				$userId = $notification->getUser();
+				$user = $this->userManager->get($userId);
+				if ($user !== null) {
+					$readMark = $this->commentsManager->getReadMark($parameters[0], $parameters[1], $user);
+					if ($readMark !== null && $readMark > $notification->getDateTime()) {
+						throw new AlreadyProcessedException();
+					}
+				}
+
+				$userFolder = $this->rootFolder->getUserFolder($userId);
 				$node = $userFolder->getFirstNodeById((int)$parameters[1]);
 				if ($node === null) {
 					throw new AlreadyProcessedException();
 				}
 
 				$path = rtrim($node->getPath(), '/');
-				if (str_starts_with($path, '/' . $notification->getUser() . '/files/')) {
+				if (str_starts_with($path, '/' . $userId . '/files/')) {
 					// Remove /user/files/...
 					$fullPath = $path;
 					[,,, $path] = explode('/', $fullPath, 4);

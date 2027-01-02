@@ -19,7 +19,6 @@ use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
 use Test\TestCase;
 
-#[\PHPUnit\Framework\Attributes\Group(name: 'DB')]
 final class ApiControllerTest extends TestCase {
 
 	private ApiController $apiController;

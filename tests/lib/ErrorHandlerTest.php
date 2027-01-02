@@ -34,7 +34,6 @@ class ErrorHandlerTest extends TestCase {
 
 	/**
 	 * provide username, password combinations for testRemovePassword
-	 * @return array
 	 */
 	public static function passwordProvider(): array {
 		return [

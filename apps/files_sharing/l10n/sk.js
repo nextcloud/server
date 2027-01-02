@@ -320,6 +320,8 @@ OC.L10N.register(
     "Shares from apps or other sources which are not included in internal or external shares." : "Zdieľania z aplikácií alebo iných zdrojov, ktoré nie sú zahrnuté medzi interné ani externé zdieľania.",
     "Type names, teams, federated cloud IDs" : "Zadajte mená, tímy alebo identifikátory federovaného cloudu",
     "Type names or teams" : "Zadajte mená alebo tímy",
+    "Type names or federated cloud IDs" : "Zadajte mená alebo federované cloudové ID",
+    "Type names" : "Zadajte mená",
     "Type a federated cloud ID" : "Zadajte identifikátor federovaného cloudu",
     "Type an email" : "Zadajte e-mail",
     "Type an email or federated cloud ID" : "Zadajte e-mail alebo identifikátor federovaného cloudu",
@@ -423,7 +425,6 @@ OC.L10N.register(
     "Public link sharing is disabled by the administrator" : "Zdieľanie pomocou verejných odkazov je zakázané administrátorom",
     "Sharing %1$s failed because the back end does not allow shares from type %2$s" : "Zdieľanie %1$s zlyhalo, pretože backend nepovoľuje zdieľania typu %2$s",
     "Public upload disabled by the administrator" : "Verejné nahrávanie je zakázané administrátorom",
-    "Tokens must contain at least 1 character and may only contain letters, numbers, or a hyphen" : "Tokeny musia obsahovať aspoň 1 znak a môžu obsahovať iba písmená, čísla alebo spojovník",
     "Remove email" : "Odobrať e-mail",
     "Set the public share link token to something easy to remember or generate a new token. It is not recommended to use a guessable token for shares which contain sensitive information." : "Nastavte token odkazu pre verejné zdieľanie na niečo, čo sa ľahko zapamätá, alebo vygenerujte nový token. Neodporúča sa používať uhádnuteľný token pre zdieľania, ktoré obsahujú citlivé informácie."
 },

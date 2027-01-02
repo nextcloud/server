@@ -774,8 +774,6 @@ class Crypt {
 
 	/**
 	 * returns the value of $useLegacyBase64Encoding
-	 *
-	 * @return bool
 	 */
 	public function useLegacyBase64Encoding(): bool {
 		return $this->useLegacyBase64Encoding;

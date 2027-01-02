@@ -19,7 +19,7 @@ interface IProvidesIcons extends IProvider {
 	/**
 	 * Get the path to the light (white) icon of this provider
 	 *
-	 * @return String
+	 * @return string
 	 *
 	 * @since 15.0.0
 	 */
@@ -28,7 +28,7 @@ interface IProvidesIcons extends IProvider {
 	/**
 	 * Get the path to the dark (black) icon of this provider
 	 *
-	 * @return String
+	 * @return string
 	 *
 	 * @since 15.0.0
 	 */

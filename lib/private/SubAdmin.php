@@ -8,6 +8,7 @@
 
 namespace OC;
 
+use OC\Lockdown\LockdownManager;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\EventDispatcher\IEventListener;
@@ -20,6 +21,8 @@ use OCP\IGroup;
 use OCP\IGroupManager;
 use OCP\IUser;
 use OCP\IUserManager;
+use OCP\IUserSession;
+use OCP\Server;
 use OCP\User\Events\UserDeletedEvent;
 use Override;
 
@@ -172,6 +175,10 @@ class SubAdmin implements ISubAdmin, IEventListener {
 
 	#[Override]
 	public function isSubAdminOfGroup(IUser $user, IGroup $group): bool {
+		if ($this->isLimited($user)) {
+			return false;
+		}
+
 		$qb = $this->dbConn->getQueryBuilder();
 
 		/*
@@ -192,6 +199,10 @@ class SubAdmin implements ISubAdmin, IEventListener {
 
 	#[Override]
 	public function isSubAdmin(IUser $user): bool {
+		if ($this->isLimited($user)) {
+			return false;
+		}
+
 		// Check if the user is already an admin
 		if ($this->groupManager->isAdmin($user->getUID())) {
 			return true;
@@ -235,6 +246,11 @@ class SubAdmin implements ISubAdmin, IEventListener {
 		$userGroups = $this->groupManager->getUserGroupIds($user);
 
 		return !empty(array_intersect($accessibleGroups, $userGroups));
+	}
+
+	private function isLimited(IUser $user): bool {
+		return $user->getUID() === Server::get(IUserSession::class)->getUser()?->getUID()
+			&& Server::get(LockdownManager::class)->isScoped();
 	}
 
 	/**

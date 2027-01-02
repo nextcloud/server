@@ -150,7 +150,7 @@ interface IFullTextSearchPlatform {
 	/**
 	 * Indexing a document.
 	 *
-	 * @see IndexDocument
+	 * @see IIndexDocument
 	 *
 	 * @since 15.0.0
 	 *

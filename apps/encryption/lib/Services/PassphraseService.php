@@ -8,7 +8,6 @@ declare(strict_types=1);
 
 namespace OCA\Encryption\Services;
 
-use OC\Files\Filesystem;
 use OCA\Encryption\Crypto\Crypt;
 use OCA\Encryption\KeyManager;
 use OCA\Encryption\Recovery;
@@ -16,7 +15,7 @@ use OCA\Encryption\Session;
 use OCA\Encryption\Util;
 use OCP\Encryption\Exceptions\GenericEncryptionException;
 use OCP\EventDispatcher\IEventDispatcher;
-use OCP\IUser;
+use OCP\Files\ISetupManager;
 use OCP\IUserManager;
 use OCP\IUserSession;
 use OCP\Log\Audit\CriticalActionPerformedEvent;
@@ -36,6 +35,7 @@ class PassphraseService {
 		private IUserManager $userManager,
 		private IUserSession $userSession,
 		private IEventDispatcher $eventDispatcher,
+		private ISetupManager $setupManager,
 	) {
 	}
 
@@ -99,7 +99,7 @@ class PassphraseService {
 		} else {
 			// admin changed the password for a different user, create new keys and re-encrypt file keys
 			$recoveryPassword = $recoveryPassword ?? '';
-			$this->initMountPoints($user);
+			$this->setupManager->setupForUser($user);
 
 			$recoveryKeyId = $this->keyManager->getRecoveryKeyId();
 			$recoveryKey = $this->keyManager->getSystemPrivateKey($recoveryKeyId);
@@ -151,12 +151,5 @@ class PassphraseService {
 			}
 		}
 		return false;
-	}
-
-	/**
-	 * Init mount points for given user
-	 */
-	protected function initMountPoints(IUser $user): void {
-		Filesystem::initMountPoints($user);
 	}
 }

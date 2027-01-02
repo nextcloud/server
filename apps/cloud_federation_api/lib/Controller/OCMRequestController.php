@@ -45,7 +45,6 @@ class OCMRequestController extends Controller {
 	 * @see OCMEndpointRequestEvent::getArgs
 	 *
 	 * @param string $ocmPath
-	 * @return Response
 	 * @throws OCMArgumentException
 	 */
 	#[NoCSRFRequired]

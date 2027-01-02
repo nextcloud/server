@@ -5,7 +5,6 @@
  */
 
 \OCP\Util::addScript('settings', 'admin-security');
-\OCP\Util::addStyle('settings', 'admin-security');
 ?>
 
 <div id="two-factor-auth-settings"></div>

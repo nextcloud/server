@@ -21,13 +21,17 @@ use OCA\DAV\CardDAV\CardDavBackend;
 use OCA\DAV\CardDAV\ContactsManager;
 use OCP\Contacts\IManager;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Federation\ICloudFederationProviderManager;
 use OCP\IDBConnection;
 use OCP\IGroup;
 use OCP\IGroupManager;
+use OCP\Interaction\Receivers\GroupReceiver;
+use OCP\Interaction\Receivers\RemoteGroupReceiver;
 use OCP\IURLGenerator;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Test\TestCase;
 
@@ -46,6 +50,8 @@ final class GroupShareRecipientTypeTest extends TestCase {
 	private IGroup $group3;
 
 	private GroupShareRecipientType $recipientType;
+
+	private ICloudFederationProviderManager $cloudFederationProviderManager;
 
 	private const array DISPLAY_NAMES = [
 		'group1' => 'Group 1',
@@ -81,6 +87,8 @@ final class GroupShareRecipientTypeTest extends TestCase {
 		$groupManager->clearBackends();
 		$groupManager->addBackend(new Database());
 
+		$this->cloudFederationProviderManager = Server::get(ICloudFederationProviderManager::class);
+
 		$this->group1 = $this->createGroup($groupManager, 'group1');
 		$this->group2 = $this->createGroup($groupManager, 'group2');
 		$this->group3 = $this->createGroup($groupManager, 'group3');
@@ -101,21 +109,57 @@ final class GroupShareRecipientTypeTest extends TestCase {
 	}
 
 	public function testValidateRecipient(): void {
-		$this->assertTrue($this->recipientType->validateRecipient('group1'));
-		$this->assertFalse($this->recipientType->validateRecipient('invalid'));
+		$this->assertTrue($this->recipientType->validateRecipient('group1', null));
+		$this->assertFalse($this->recipientType->validateRecipient('invalid', null));
 	}
 
-	public function testGetRecipientValues(): void {
-		$this->assertEquals(['group1'], $this->recipientType->getRecipients($this->user1, null));
+	/**
+	 * @return list<array{non-empty-string, non-empty-string, bool}>
+	 */
+	public static function dataValidateRemoteRecipient(): array {
+		return [
+			['unknown', 'https://example.com', true],
+			['unknown', 'example.com', true],
+			['group1', 'example.com', true],
+			['unknown/x', 'example.com', false],
+			['unknown:x', 'example.com', false],
+			['unknown', '@', false],
+			['unknown', 'localhost', false],
+			['unknown', 'https://localhost', false],
+			['unknown', 'http://localhost', false],
+			['unknown', 'LOCALHOST', false],
+			['unknown', 'localhost/', false],
+		];
+	}
+
+	#[DataProvider(methodName: 'dataValidateRemoteRecipient')]
+	public function testValidateRemoteRecipient(string $recipient, string $instance, bool $expected): void {
+		/** @psalm-suppress ArgumentTypeCoercion */
+		$this->assertSame($expected, $this->recipientType->validateRecipient($recipient, $instance));
+	}
+
+	public function testGetRecipientInteractionReceiver(): void {
+		$receiver = $this->recipientType->getRecipientInteractionReceiver('group1', null);
+		$this->assertInstanceOf(GroupReceiver::class, $receiver);
+		$this->assertSame('group1', $receiver->getID());
+
+		$receiver = $this->recipientType->getRecipientInteractionReceiver('group1', 'example.com');
+		$this->assertInstanceOf(RemoteGroupReceiver::class, $receiver);
+		$this->assertSame('group1@example.com', $receiver->getID());
+	}
+
+	public function testGetRecipients(): void {
+		$this->assertEquals([$this->group1->getGID()], $this->recipientType->getRecipients($this->user1, null));
+	}
+
+	public function testGetUsers(): void {
+		$this->assertEquals([$this->user1], $this->recipientType->getUsers($this->group1->getGID()));
 	}
 
 	public function testGetRecipientDisplayName(): void {
-		// Clear display name cache, because setting the display name on the group doesn't update it in the cache of the manager
-		/** @var DisplayNameCache */
-		$displayNameCache = self::invokePrivate(Server::get(IGroupManager::class), 'displayNameCache');
-		$displayNameCache->clear();
-
 		$this->assertEquals('Group 1', $this->recipientType->getRecipientDisplayName($this->group1->getGID(), null));
+		$this->assertTrue($this->group1->setDisplayName('Renamed group'));
+		$this->assertEquals('Renamed group', $this->recipientType->getRecipientDisplayName($this->group1->getGID(), null));
 		$this->assertNull($this->recipientType->getRecipientDisplayName($this->group1->getGID(), 'https://example.com'));
 
 		$cardDavBackend = Server::get(CardDavBackend::class);
@@ -150,9 +194,13 @@ final class GroupShareRecipientTypeTest extends TestCase {
 		$this->assertEquals(array_map($generateRecipient(...), [$this->group2]), $this->recipientType->searchRecipients($accessContext, 'group', 1, 1));
 
 		$this->assertEquals(array_map($generateRecipient(...), [$this->group1]), $this->recipientType->searchRecipients($accessContext, 'group1', 1, 0));
+		$this->assertEquals(array_map($generateRecipient(...), [$this->group1]), $this->recipientType->searchRecipients($accessContext, 'Group 1', 5, 0));
 
-		$this->assertEquals([new ShareRecipient(GroupShareRecipientType::class, 'example', 'example.com')], $this->recipientType->searchRecipients($accessContext, 'example@example.com', 1, 0));
-		$this->assertEquals([new ShareRecipient(GroupShareRecipientType::class, 'example', 'https://example.com')], $this->recipientType->searchRecipients($accessContext, 'example@https://example.com', 1, 0));
+		// the remote group collaboration plugin requires the file federation provider
+		if (array_key_exists('file', $this->cloudFederationProviderManager->getAllCloudFederationProviders())) {
+			$this->assertEquals([new ShareRecipient(GroupShareRecipientType::class, 'example', 'example.com')], $this->recipientType->searchRecipients($accessContext, 'example@example.com', 1, 0));
+			$this->assertEquals([new ShareRecipient(GroupShareRecipientType::class, 'example', 'https://example.com')], $this->recipientType->searchRecipients($accessContext, 'example@https://example.com', 1, 0));
+		}
 	}
 
 	public function testDelete(): void {
@@ -167,9 +215,15 @@ final class GroupShareRecipientTypeTest extends TestCase {
 		$this->manager->addShareRecipient($accessContext, $share, new ShareRecipient($this->recipientType::class, $this->group1->getGID(), null));
 		$this->dbConnection->commit();
 
+		$gid = $this->group1->getGID();
+		$displayNameCache = Server::get(DisplayNameCache::class);
+		$this->assertSame([$gid => 'Group 1'], $displayNameCache->getDisplayNames([$gid]));
+
 		$before = $this->manager->getTime();
 		$this->group1->delete();
 		$after = $this->manager->getTime();
+
+		$this->assertSame([$gid => null], $displayNameCache->getDisplayNames([$gid]));
 
 		$this->dbConnection->beginTransaction();
 		$share = $this->manager->getShare($accessContext, $share->id);

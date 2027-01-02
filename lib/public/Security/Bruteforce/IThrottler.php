@@ -88,7 +88,7 @@ interface IThrottler {
 	 * @param float $maxAgeHours
 	 * @return int
 	 * @since 25.0.0
-	 * @deprecated 28.0.0 This method is considered internal as of Nextcloud 28. Use {@see showBruteforceWarning()} to decide whether a warning should be shown.
+	 * @deprecated 28.0.0 This method is considered internal as of Nextcloud 28. Use {@see self::showBruteforceWarning()} to decide whether a warning should be shown.
 	 */
 	public function getAttempts(string $ip, string $action = '', float $maxAgeHours = 12): int;
 
@@ -109,7 +109,7 @@ interface IThrottler {
 	 * @param string $action optionally filter by action
 	 * @return int
 	 * @since 25.0.0
-	 * @deprecated 28.0.0 This method is considered internal as of Nextcloud 28. Use {@see showBruteforceWarning()} to decide whether a warning should be shown.
+	 * @deprecated 28.0.0 This method is considered internal as of Nextcloud 28. Use {@see self::showBruteforceWarning()} to decide whether a warning should be shown.
 	 */
 	public function getDelay(string $ip, string $action = ''): int;
 
@@ -128,7 +128,7 @@ interface IThrottler {
 	 *
 	 * @param string $ip
 	 * @since 25.0.0
-	 * @deprecated 28.0.0 This method is considered internal as of Nextcloud 28. Use {@see resetDelay()} and only reset the entries of your action and metadata
+	 * @deprecated 28.0.0 This method is considered internal as of Nextcloud 28. Use {@see self::resetDelay()} and only reset the entries of your action and metadata
 	 */
 	public function resetDelayForIP(string $ip): void;
 
@@ -139,7 +139,7 @@ interface IThrottler {
 	 * @param string $action optionally filter by action
 	 * @return int the time spent sleeping
 	 * @since 25.0.0
-	 * @deprecated 28.0.0 Use {@see sleepDelayOrThrowOnMax()} instead and abort handling the request when it throws
+	 * @deprecated 28.0.0 Use {@see self::sleepDelayOrThrowOnMax()} instead and abort handling the request when it throws
 	 */
 	public function sleepDelay(string $ip, string $action = ''): int;
 

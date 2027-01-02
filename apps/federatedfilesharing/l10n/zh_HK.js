@@ -50,7 +50,7 @@ OC.L10N.register(
     "Share with me via Nextcloud" : "透過 Nextcloud 與我分享",
     "Cloud ID copied" : "已複製雲端 ID",
     "Copy" : "複製",
-    "Clipboard not available. Please copy the cloud ID manually." : "剪貼板不可用。請人手複製 cloud ID。",
+    "Clipboard not available. Please copy the cloud ID manually." : "剪貼簿不可用。請人手複製 cloud ID。",
     "Copied!" : "已複製！",
     "Federated Cloud" : "聯邦式雲端",
     "You can share with anyone who uses a {productName} server or other Open Cloud Mesh (OCM) compatible servers and services! Just put their Federated Cloud ID in the share dialog. It looks like person@cloud.example.com" : "您可以與任何使用 {productName} 伺服器，或其他相容於 Open Cloud Mesh (OCM) 的伺服器與服務分享！只要把他們的聯邦雲端 ID 放在分享對話方塊中。ID 看起來會像 person@cloud.example.com",

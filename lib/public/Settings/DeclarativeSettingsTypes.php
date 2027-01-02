@@ -32,8 +32,8 @@ final class DeclarativeSettingsTypes {
 	/**
 	 * IDeclarativeSettingsForm storage_type which is determines where and how the config value is stored
 	 *
-	 * For `external` storage_type the app needs to either implement event listeners for \OCP\Settings\SetDeclarativeSettingsValueEvent
-	 * and \OCP\Settings\GetDeclarativeSettingsValueEvent or the IDeclarativeSettingsForm also needs to implement
+	 * For `external` storage_type the app needs to either implement event listeners for {@see \OCP\Settings\Events\DeclarativeSettingsSetValueEvent}
+	 * and {@see \OCP\Settings\Events\DeclarativeSettingsGetValueEvent} or the IDeclarativeSettingsForm also needs to implement
 	 * IDeclarativeSettingsFormWithHandlers for storing and retrieving the config value.
 	 *
 	 * @since 29.0.0

@@ -45,7 +45,6 @@ class ResourceProvider implements IProvider {
 
 	/**
 	 * @param IResource $resource
-	 * @return array
 	 * @since 16.0.0
 	 */
 	#[\Override]
@@ -80,7 +79,6 @@ class ResourceProvider implements IProvider {
 	 *
 	 * @param IResource $resource
 	 * @param IUser $user
-	 * @return bool
 	 * @since 16.0.0
 	 */
 	#[\Override]
@@ -103,7 +101,6 @@ class ResourceProvider implements IProvider {
 	/**
 	 * Get the resource type of the provider
 	 *
-	 * @return string
 	 * @since 16.0.0
 	 */
 	#[\Override]

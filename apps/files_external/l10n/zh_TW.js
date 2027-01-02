@@ -2,7 +2,7 @@ OC.L10N.register(
     "files_external",
     {
     "You are not logged in" : "您尚未登入",
-    "Permission denied" : "沒有權限",
+    "Permission denied" : "權限被拒絕",
     "Storage with ID \"%d\" not found" : "沒有找到 ID 為「%d」的儲存空間",
     "Forbidden to manage local mounts" : "禁止管理本機掛載",
     "Invalid backend or authentication mechanism class" : "無效的後端或認證機制類別",
@@ -74,7 +74,7 @@ OC.L10N.register(
     "Case sensitive file system" : "區分大小寫檔案系統",
     "Disabling it will allow to use a case insensitive file system, but comes with a performance penalty" : "停用其將允許使用不區分大小寫的檔案系統，但會帶來效能損失",
     "Verify ACL access when listing files" : "列出檔案時驗證 ACL 存取權",
-    "Check the ACL's of each file or folder inside a directory to filter out items where the account has no read permissions, comes with a performance penalty" : "檢查目錄中每個檔案或資料夾的 ACL，以過濾掉帳號沒有讀取權限的項目，但可能會影響效能",
+    "Check the ACL's of each file or folder inside a directory to filter out items where the account has no read permissions, comes with a performance penalty" : "檢查目錄中每個檔案或資料夾的 ACL，以篩選掉帳號沒有讀取權限的項目，但可能會影響效能",
     "Timeout" : "逾時",
     "SMB/CIFS using Nextcloud login" : "SMB/CIFS 使用 Nextcloud 登入",
     "Login as share" : "以分享身份登入",

@@ -66,7 +66,7 @@ class BeforeZipCreatedEvent extends Event {
 	 * Returns folder path relative to user folder
 	 *
 	 * @since 25.0.0
-	 * @deprecated 33.0.0 Use getFolder instead and use node API
+	 * @deprecated 33.0.0 Use {@see \OCP\Files\Events\BeforeZipCreatedEvent::getFolder()} instead and use node API
 	 */
 	public function getDirectory(): string {
 		if ($this->folder instanceof Folder) {

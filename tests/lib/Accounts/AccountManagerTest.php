@@ -32,6 +32,7 @@ use OCP\Mail\IMailer;
 use OCP\Security\ICrypto;
 use OCP\Security\VerificationToken\IVerificationToken;
 use OCP\Server;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -41,7 +42,6 @@ use Test\TestCase;
  *
  * @package Test\Accounts
  */
-#[\PHPUnit\Framework\Attributes\Group('DB')]
 class AccountManagerTest extends TestCase {
 
 	/** accounts table name */
@@ -718,6 +718,56 @@ class AccountManagerTest extends TestCase {
 		}
 	}
 
+	/**
+	 * Stored data leaves out default values like locallyVerified, value and verified.
+	 */
+	private function storedAccountData(string $website): array {
+		return [
+			['name' => IAccountManager::PROPERTY_DISPLAYNAME, 'value' => 'Alice', 'scope' => IAccountManager::SCOPE_FEDERATED, 'verified' => IAccountManager::NOT_VERIFIED],
+			['name' => IAccountManager::PROPERTY_WEBSITE, 'value' => $website, 'scope' => IAccountManager::SCOPE_LOCAL, 'verified' => IAccountManager::NOT_VERIFIED],
+			['name' => IAccountManager::PROPERTY_AVATAR, 'scope' => IAccountManager::SCOPE_FEDERATED],
+		];
+	}
+
+	private function accountWithWebsite(IUser $user, string $website): Account {
+		$account = new Account($user);
+		$account->setProperty(IAccountManager::PROPERTY_DISPLAYNAME, 'Alice', IAccountManager::SCOPE_FEDERATED, IAccountManager::NOT_VERIFIED);
+		$account->setProperty(IAccountManager::PROPERTY_WEBSITE, $website, IAccountManager::SCOPE_LOCAL, IAccountManager::NOT_VERIFIED);
+		$account->setProperty(IAccountManager::PROPERTY_AVATAR, '', IAccountManager::SCOPE_FEDERATED, IAccountManager::NOT_VERIFIED);
+		return $account;
+	}
+
+	public function testUpdateAccountWithoutChanges(): void {
+		$user = $this->createMock(IUser::class);
+		$manager = $this->getInstance(['getUser', 'updateExistingUser']);
+		$manager->method('getUser')
+			->with($user, false)
+			->willReturn($this->storedAccountData('https://example.com'));
+
+		$manager->expects($this->never())
+			->method('updateExistingUser');
+		$this->eventDispatcher->expects($this->never())
+			->method('dispatchTyped');
+
+		$manager->updateAccount($this->accountWithWebsite($user, 'https://example.com'));
+	}
+
+	public function testUpdateAccountWithChanges(): void {
+		$user = $this->createMock(IUser::class);
+		$manager = $this->getInstance(['getUser', 'updateExistingUser']);
+		$manager->method('getUser')
+			->with($user, false)
+			->willReturn($this->storedAccountData('https://example.com'));
+
+		$manager->expects($this->once())
+			->method('updateExistingUser');
+		$this->eventDispatcher->expects($this->once())
+			->method('dispatchTyped')
+			->with($this->isInstanceOf(UserUpdatedEvent::class));
+
+		$manager->updateAccount($this->accountWithWebsite($user, 'https://nextcloud.com'));
+	}
+
 	public static function dataSanitizeOnUpdate(): array {
 		return [
 			[IAccountManager::PROPERTY_WEBSITE, 'https://nextcloud.com', 'https://nextcloud.com'],
@@ -907,6 +957,7 @@ class AccountManagerTest extends TestCase {
 		}
 	}
 
+	#[Group('DB')]
 	#[\PHPUnit\Framework\Attributes\DataProvider('searchDataProvider')]
 	public function testSearchUsers(string $property, array $values, array $expected): void {
 		$this->populateOrUpdate();
@@ -983,6 +1034,7 @@ class AccountManagerTest extends TestCase {
 		];
 	}
 
+	#[Group('DB')]
 	#[\PHPUnit\Framework\Attributes\DataProvider('dataCheckEmailVerification')]
 	public function testCheckEmailVerification(array $userData, ?string $newEmail): void {
 		$user = $this->makeUser(...$userData);
@@ -1061,5 +1113,137 @@ class AccountManagerTest extends TestCase {
 			$resultScope = $result[array_search($expectedResultScopeKey, $resultProperties)]['scope'];
 			$this->assertEquals($expectedResultScopeValue, $resultScope, "The result scope doesn't follow the value set into the config or defaults correctly.");
 		}
+	}
+
+	/**
+	 * All properties the administrator can switch off, in the order of ALLOWED_PROPERTIES
+	 */
+	private const OPTIONAL_PROPERTIES = [
+		IAccountManager::PROPERTY_ADDRESS,
+		IAccountManager::PROPERTY_BIOGRAPHY,
+		IAccountManager::PROPERTY_BIRTHDATE,
+		IAccountManager::PROPERTY_FEDIVERSE,
+		IAccountManager::PROPERTY_HEADLINE,
+		IAccountManager::PROPERTY_ORGANISATION,
+		IAccountManager::PROPERTY_PHONE,
+		IAccountManager::PROPERTY_PRONOUNS,
+		IAccountManager::PROPERTY_ROLE,
+		IAccountManager::PROPERTY_TWITTER,
+		IAccountManager::PROPERTY_BLUESKY,
+		IAccountManager::PROPERTY_WEBSITE,
+		IAccountManager::COLLECTION_EMAIL,
+	];
+
+	public static function dataGetDisabledProperties(): array {
+		return [
+			'not configured' => ['default', [], false],
+			'not a list' => ['pronouns', [], true],
+			'all listed' => [self::OPTIONAL_PROPERTIES, [], false],
+			'empty list' => [[], self::OPTIONAL_PROPERTIES, false],
+			'some listed, required names are ignored' => [
+				[IAccountManager::PROPERTY_PRONOUNS, IAccountManager::PROPERTY_WEBSITE, IAccountManager::PROPERTY_DISPLAYNAME],
+				array_values(array_diff(self::OPTIONAL_PROPERTIES, [IAccountManager::PROPERTY_PRONOUNS, IAccountManager::PROPERTY_WEBSITE])),
+				false,
+			],
+			'misspelled name' => [[IAccountManager::PROPERTY_PRONOUNS, 'organization'], [], true],
+			'not a string' => [[IAccountManager::PROPERTY_PRONOUNS, 42], [], true],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataGetDisabledProperties')]
+	public function testGetDisabledProperties(mixed $configured, array $expected, bool $warns): void {
+		$this->config->expects($this->once())
+			->method('getSystemValue')
+			->with('profile_enabled_properties', self::OPTIONAL_PROPERTIES)
+			->willReturnCallback(fn (string $key, mixed $default) => $configured === 'default' ? $default : $configured);
+		$this->logger->expects($warns ? $this->once() : $this->never())
+			->method('warning');
+		$accountManager = $this->getInstance([]);
+
+		$this->assertSame($expected, $accountManager->getDisabledProperties());
+		// The config is read once
+		$this->assertSame($expected, $accountManager->getDisabledProperties());
+
+		foreach ([...IAccountManager::ALLOWED_PROPERTIES, IAccountManager::COLLECTION_EMAIL] as $property) {
+			$this->assertSame(!in_array($property, $expected, true), $accountManager->isPropertyEnabled($property));
+		}
+	}
+
+	private function disableProperties(array $properties): void {
+		$enabled = array_values(array_diff(self::OPTIONAL_PROPERTIES, $properties));
+		$this->config->method('getSystemValue')
+			->willReturnCallback(fn (string $key, mixed $default) => $key === 'profile_enabled_properties' ? $enabled : $default);
+	}
+
+	public function testGetAccountClearsDisabledProperties(): void {
+		$this->disableProperties([IAccountManager::PROPERTY_WEBSITE]);
+		$accountManager = $this->getInstance(['getUser']);
+		$user = $this->createMock(IUser::class);
+		$accountManager->method('getUser')
+			->willReturn([
+				['name' => IAccountManager::PROPERTY_TWITTER, 'value' => 'nextcloud', 'scope' => IAccountManager::SCOPE_LOCAL, 'verified' => IAccountManager::NOT_VERIFIED],
+				['name' => IAccountManager::PROPERTY_WEBSITE, 'value' => 'https://example.com', 'scope' => IAccountManager::SCOPE_FEDERATED, 'verified' => IAccountManager::VERIFIED],
+			]);
+
+		$account = $accountManager->getAccount($user);
+
+		$this->assertSame('nextcloud', $account->getProperty(IAccountManager::PROPERTY_TWITTER)->getValue());
+		$website = $account->getProperty(IAccountManager::PROPERTY_WEBSITE);
+		$this->assertSame('', $website->getValue());
+		$this->assertSame(IAccountManager::NOT_VERIFIED, $website->getVerified());
+	}
+
+	public function testGetAccountClearsDisabledAdditionalEmails(): void {
+		$this->disableProperties([IAccountManager::COLLECTION_EMAIL]);
+		$accountManager = $this->getInstance(['getUser']);
+		$user = $this->createMock(IUser::class);
+		$accountManager->method('getUser')
+			->willReturn([
+				['name' => IAccountManager::PROPERTY_EMAIL, 'value' => 'alice@example.com', 'scope' => IAccountManager::SCOPE_LOCAL, 'verified' => IAccountManager::NOT_VERIFIED],
+				[
+					'name' => IAccountManager::COLLECTION_EMAIL,
+					'value' => 'alice@private.example',
+					'scope' => IAccountManager::SCOPE_LOCAL,
+					'verified' => IAccountManager::NOT_VERIFIED,
+					'locallyVerified' => IAccountManager::VERIFIED,
+				],
+			]);
+
+		$account = $accountManager->getAccount($user);
+
+		$this->assertSame('alice@example.com', $account->getProperty(IAccountManager::PROPERTY_EMAIL)->getValue());
+		$this->assertSame([], $account->getPropertyCollection(IAccountManager::COLLECTION_EMAIL)->getProperties());
+	}
+
+	public function testUpdateAccountClearsDisabledProperties(): void {
+		$this->disableProperties([IAccountManager::PROPERTY_WEBSITE]);
+		$user = $this->createMock(IUser::class);
+		$manager = $this->getInstance(['getUser', 'updateExistingUser']);
+		$manager->method('getUser')
+			->with($user, false)
+			->willReturn($this->storedAccountData('https://example.com'));
+
+		// The value stored before the property was disabled is removed
+		$manager->expects($this->once())
+			->method('updateExistingUser')
+			->with($user, $this->callback(function (array $data): bool {
+				$website = array_values(array_filter($data, fn (array $property) => $property['name'] === IAccountManager::PROPERTY_WEBSITE))[0];
+				return $website['value'] === '';
+			}));
+
+		$account = $this->accountWithWebsite($user, 'https://nextcloud.com');
+		$manager->updateAccount($account);
+
+		$this->assertSame('', $account->getProperty(IAccountManager::PROPERTY_WEBSITE)->getValue());
+	}
+
+	#[Group('DB')]
+	public function testSearchUsersForDisabledProperty(): void {
+		$this->disableProperties([IAccountManager::PROPERTY_PHONE]);
+		$accountManager = $this->getInstance([]);
+		$this->populateOrUpdate();
+
+		$this->assertSame([], $accountManager->searchUsers(IAccountManager::PROPERTY_PHONE, ['+491603121212']));
+		$this->assertNotEmpty($accountManager->searchUsers(IAccountManager::PROPERTY_TWITTER, ['@sometwitter']));
 	}
 }

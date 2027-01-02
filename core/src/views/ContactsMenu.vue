@@ -59,7 +59,12 @@ watch(selectedTeam, () => {
  * Load contacts when opening the menu
  */
 async function onOpened() {
-	await Promise.all([getContacts(''), getTeams()])
+	await getTeams()
+	if (selectedTeam.value !== '$_all_$' && !teams.value.some((t) => t.teamId === selectedTeam.value)) {
+		selectedTeam.value = '$_all_$'
+	} else {
+		await getContacts('')
+	}
 }
 
 /**
@@ -157,7 +162,11 @@ const userTeams: ITeam[] = []
 		<div class="contactsmenu__menu">
 			<div class="contactsmenu__menu__search-container">
 				<div class="contactsmenu__menu__input-wrapper">
-					<NcActions forceMenu :aria-label="t('core', 'Filter by team')" variant="tertiary">
+					<NcActions
+						v-if="teams.length > 0"
+						forceMenu
+						:aria-label="t('core', 'Filter by team')"
+						variant="tertiary">
 						<template #icon>
 							<NcIconSvgWrapper :path="mdiAccountGroupOutline" />
 						</template>

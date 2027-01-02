@@ -14,7 +14,7 @@ use OCP\EventDispatcher\Event;
  * Class ManagerEvent
  *
  * @since 9.0.0
- * @deprecated 22.0.0 Use AppEnabledEvent, AppDisableEvent and AppUpdateEvent instead
+ * @deprecated 22.0.0 Use {@see \OCP\App\Events\AppEnableEvent}, {@see \OCP\App\Events\AppDisableEvent} and {@see \OCP\App\Events\AppUpdateEvent} instead
  */
 class ManagerEvent extends Event {
 	/**

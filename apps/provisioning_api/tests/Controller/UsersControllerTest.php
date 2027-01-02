@@ -28,8 +28,12 @@ use OCP\AppFramework\OCS\OCSException;
 use OCP\AppFramework\OCS\OCSForbiddenException;
 use OCP\AppFramework\OCSController;
 use OCP\EventDispatcher\IEventDispatcher;
+use OCP\Files\Cache\ICache;
+use OCP\Files\Cache\ICacheEntry;
 use OCP\Files\IRootFolder;
 use OCP\Files\ISetupManager;
+use OCP\Files\IUserFolder;
+use OCP\Files\Storage\IStorage;
 use OCP\Group\ISubAdmin;
 use OCP\IAppConfig;
 use OCP\IConfig;
@@ -77,6 +81,8 @@ class UsersControllerTest extends TestCase {
 	private IAppManager $appManager;
 	private IAppConfig&MockObject $appConfig;
 	private GroupDisplayNameCache&MockObject $groupDisplayNameCache;
+	/** @var list<string> */
+	private array $disabledProperties = [];
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -88,6 +94,8 @@ class UsersControllerTest extends TestCase {
 		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->request = $this->createMock(IRequest::class);
 		$this->accountManager = $this->createMock(IAccountManager::class);
+		$this->accountManager->method('isPropertyEnabled')
+			->willReturnCallback(fn (string $property): bool => !in_array($property, $this->disabledProperties, true));
 		$this->subAdminManager = $this->createMock(ISubAdmin::class);
 		$this->urlGenerator = $this->createMock(IURLGenerator::class);
 		$this->l10nFactory = $this->createMock(IFactory::class);
@@ -129,6 +137,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				Server::get(ISetupManager::class),
 			])
 			->onlyMethods(['fillStorageInfo'])
 			->getMock();
@@ -283,6 +292,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				Server::get(ISetupManager::class),
 			])
 			->onlyMethods(['getUserData'])
 			->getMock();
@@ -695,6 +705,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				Server::get(ISetupManager::class),
 			])
 			->onlyMethods(['getUserData'])
 			->getMock();
@@ -939,6 +950,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				Server::get(ISetupManager::class),
 			])
 			->onlyMethods(['editUser'])
 			->getMock();
@@ -1503,6 +1515,12 @@ class UsersControllerTest extends TestCase {
 		$user = $this->getMockBuilder(IUser::class)
 			->disableOriginalConstructor()
 			->getMock();
+		$user
+			->method('getUID')
+			->willReturn('NewUser');
+		$user
+			->method('getHome')
+			->willReturn($this->config->getSystemValueString('datadirectory', \OC::$SERVERROOT . '/data') . '/NewUser');
 		$this->userManager
 			->expects($this->once())
 			->method('createUser')
@@ -1671,6 +1689,10 @@ class UsersControllerTest extends TestCase {
 			->willReturn('Demo User');
 		$targetUser
 			->expects($this->once())
+			->method('getDisplayLabel')
+			->willReturn('Demo User');
+		$targetUser
+			->expects($this->once())
 			->method('getHome')
 			->willReturn('/var/www/newtcloud/data/UID');
 		$targetUser
@@ -1712,6 +1734,7 @@ class UsersControllerTest extends TestCase {
 			'email' => 'demo@nextcloud.com',
 			'displayname' => 'Demo User',
 			'display-name' => 'Demo User',
+			'displayLabel' => 'Demo User',
 			'phone' => 'phone',
 			'address' => 'address',
 			'website' => 'website',
@@ -1805,6 +1828,10 @@ class UsersControllerTest extends TestCase {
 			->method('getDisplayName')
 			->willReturn('Demo User');
 		$targetUser
+			->expects($this->once())
+			->method('getDisplayLabel')
+			->willReturn('Demo User');
+		$targetUser
 			->expects($this->never())
 			->method('getHome');
 		$targetUser
@@ -1860,6 +1887,7 @@ class UsersControllerTest extends TestCase {
 			'email' => 'demo@nextcloud.com',
 			'displayname' => 'Demo User',
 			'display-name' => 'Demo User',
+			'displayLabel' => 'Demo User',
 			'phone' => 'phone',
 			'address' => 'address',
 			'website' => 'website',
@@ -1988,6 +2016,10 @@ class UsersControllerTest extends TestCase {
 			->willReturn('Subadmin User');
 		$targetUser
 			->expects($this->once())
+			->method('getDisplayLabel')
+			->willReturn('Subadmin User');
+		$targetUser
+			->expects($this->once())
 			->method('getSystemEMailAddress')
 			->willReturn('subadmin@nextcloud.com');
 		$targetUser
@@ -2047,6 +2079,7 @@ class UsersControllerTest extends TestCase {
 			'email' => 'subadmin@nextcloud.com',
 			'displayname' => 'Subadmin User',
 			'display-name' => 'Subadmin User',
+			'displayLabel' => 'Subadmin User',
 			'phone' => 'phone',
 			'address' => 'address',
 			'website' => 'website',
@@ -2533,6 +2566,37 @@ class UsersControllerTest extends TestCase {
 			[IAccountManager::PROPERTY_PROFILE_ENABLED, IAccountManager::SCOPE_LOCAL, IAccountManager::SCOPE_FEDERATED],
 			[IAccountManager::PROPERTY_PRONOUNS, IAccountManager::SCOPE_LOCAL, IAccountManager::SCOPE_FEDERATED],
 		];
+	}
+
+	public static function dataEditUserDisabledProperty(): array {
+		return [
+			'value' => [IAccountManager::PROPERTY_PRONOUNS, 'they/them'],
+			'scope' => [IAccountManager::PROPERTY_PRONOUNS . 'Scope', IAccountManager::SCOPE_PRIVATE],
+			'additional email' => [IAccountManager::COLLECTION_EMAIL, 'alice@private.example'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataEditUserDisabledProperty')]
+	public function testEditUserDisabledProperty(string $key, string $value): void {
+		$this->disabledProperties = [IAccountManager::PROPERTY_PRONOUNS, IAccountManager::COLLECTION_EMAIL];
+
+		$loggedInUser = $this->createMock(IUser::class);
+		$loggedInUser->method('getUID')->willReturn('admin');
+		$targetUser = $this->createMock(IUser::class);
+		$targetUser->method('getUID')->willReturn('UserToEdit');
+		$targetUser->method('getBackend')->willReturn($this->createMock(UserInterface::class));
+		$this->userSession->method('getUser')->willReturn($loggedInUser);
+		$this->userManager->method('get')->with('UserToEdit')->willReturn($targetUser);
+		$this->groupManager->method('isAdmin')->with('admin')->willReturn(true);
+		$this->groupManager->method('getSubAdmin')->willReturn($this->subAdminManager);
+
+		$this->accountManager->expects($this->never())
+			->method('updateAccount');
+
+		$this->expectException(OCSException::class);
+		$this->expectExceptionCode(113);
+
+		$this->api->editUser('UserToEdit', $key, $value);
 	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'selfEditChangePropertyProvider')]
@@ -3621,7 +3685,7 @@ class UsersControllerTest extends TestCase {
 		$this->assertArrayHasKey('language', $result->getData()['errors']);
 	}
 
-	public function testEditUserMultiFieldClearDisplayNameResetsToUserId(): void {
+	public function testEditUserMultiFieldClearDisplayName(): void {
 		$currentUser = $this->createMock(IUser::class);
 		$currentUser->method('getUID')->willReturn('admin');
 		$this->userSession->method('getUser')->willReturn($currentUser);
@@ -3639,8 +3703,7 @@ class UsersControllerTest extends TestCase {
 		$subAdmin = $this->createMock(ISubAdmin::class);
 		$this->groupManager->method('getSubAdmin')->willReturn($subAdmin);
 
-		// Clearing display name (empty string) should reset to userId
-		$targetUser->expects($this->once())->method('setDisplayName')->with('targetuser')->willReturn(true);
+		$targetUser->expects($this->once())->method('setDisplayName')->with('')->willReturn(true);
 
 		$result = $this->api->editUserMultiField('targetuser', displayName: '');
 		$this->assertSame(Http::STATUS_OK, $result->getStatus());
@@ -3744,6 +3807,31 @@ class UsersControllerTest extends TestCase {
 		$this->accountManager->expects($this->once())->method('updateAccount')->with($account);
 
 		$this->api->editUserMultiValue($targetUid, IAccountManager::COLLECTION_EMAIL, $key, $value);
+	}
+
+	public static function dataEditUserMultiValueDisabledAdditionalEmail(): array {
+		return [
+			'value' => [IAccountManager::COLLECTION_EMAIL, 'alice@private.example'],
+			'scope' => [IAccountManager::COLLECTION_EMAIL . 'Scope', IAccountManager::SCOPE_PRIVATE],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataEditUserMultiValueDisabledAdditionalEmail')]
+	public function testEditUserMultiValueDisabledAdditionalEmail(string $collectionName, string $value): void {
+		$this->disabledProperties = [IAccountManager::COLLECTION_EMAIL];
+
+		$currentUser = $this->createMock(IUser::class);
+		$currentUser->method('getUID')->willReturn('alice');
+		$currentUser->method('canEditProperty')->willReturn(true);
+		$this->userSession->method('getUser')->willReturn($currentUser);
+		$this->userManager->method('get')->with('alice')->willReturn($currentUser);
+		$this->groupManager->method('getSubAdmin')->willReturn($this->createMock(ISubAdmin::class));
+
+		$this->accountManager->expects($this->never())->method('updateAccount');
+
+		$this->expectException(OCSException::class);
+		$this->expectExceptionCode(103);
+		$this->api->editUserMultiValue('alice', $collectionName, '', $value);
 	}
 
 	public function testEditUserMultiValueRejectsExistingAddress(): void {
@@ -5155,6 +5243,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				Server::get(ISetupManager::class),
 			])
 			->onlyMethods(['getUserData'])
 			->getMock();
@@ -5249,6 +5338,7 @@ class UsersControllerTest extends TestCase {
 				$this->appManager,
 				$this->appConfig,
 				$this->groupDisplayNameCache,
+				Server::get(ISetupManager::class),
 			])
 			->onlyMethods(['getUserData'])
 			->getMock();
@@ -5725,5 +5815,61 @@ class UsersControllerTest extends TestCase {
 		$this->accountManager->expects($this->any())->method('getAccount')
 			->with($targetUser)
 			->willReturn($account);
+	}
+
+	public function testFillStorageInfoCountsOnlyUserFiles(): void {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('alice');
+		$user->method('getQuota')->willReturn('10 MB');
+
+		$rootEntry = $this->createMock(ICacheEntry::class);
+		$rootEntry->method('getSize')->willReturn(10485760);
+		$filesEntry = $this->createMock(ICacheEntry::class);
+		$filesEntry->method('getSize')->willReturn(3145728);
+		// On object store the home root also includes trashbin, versions and uploads
+		$cache = $this->createMock(ICache::class);
+		$cache->method('get')->willReturnMap([
+			['', $rootEntry],
+			['files', $filesEntry],
+		]);
+		$storage = $this->createMock(IStorage::class);
+		$storage->method('getCache')->willReturn($cache);
+		$userFolder = $this->createMock(IUserFolder::class);
+		$userFolder->method('getStorage')->willReturn($storage);
+		$userFolder->method('getInternalPath')->willReturn('files');
+		$this->rootFolder->method('getUserFolder')->with('alice')->willReturn($userFolder);
+
+		$api = new UsersController(
+			'provisioning_api',
+			$this->request,
+			$this->userManager,
+			$this->config,
+			$this->groupManager,
+			$this->userSession,
+			$this->accountManager,
+			$this->subAdminManager,
+			$this->l10nFactory,
+			$this->rootFolder,
+			$this->urlGenerator,
+			$this->logger,
+			$this->newUserMailHelper,
+			$this->secureRandom,
+			$this->remoteWipe,
+			$this->knownUserService,
+			$this->eventDispatcher,
+			$this->phoneNumberUtil,
+			$this->appManager,
+			$this->appConfig,
+			$this->groupDisplayNameCache,
+			Server::get(ISetupManager::class),
+		);
+
+		$this->assertSame([
+			'free' => 7340032,
+			'used' => 3145728,
+			'total' => 10485760,
+			'relative' => 30.0,
+			'quota' => 10485760,
+		], self::invokePrivate($api, 'fillStorageInfo', [$user]));
 	}
 }

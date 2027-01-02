@@ -22,7 +22,6 @@ class SchemaEncoder {
 	 *
 	 * @param Schema $schema
 	 * @param AbstractPlatform $platform
-	 * @return array
 	 */
 	public function encodeSchema(Schema $schema, AbstractPlatform $platform): array {
 		$encoded = ['tables' => [], 'sequences' => []];

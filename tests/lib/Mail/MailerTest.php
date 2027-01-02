@@ -67,9 +67,6 @@ class MailerTest extends TestCase {
 		);
 	}
 
-	/**
-	 * @return array
-	 */
 	public static function sendmailModeProvider(): array {
 		return [
 			'smtp' => ['smtp', ' -bs'],

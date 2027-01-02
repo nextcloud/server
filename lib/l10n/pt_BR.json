@@ -218,6 +218,7 @@
     "The input text" : "O texto de entrada",
     "Cannot generate more than 12 images" : "Não é possível gerar mais de 12 imagens",
     "Cannot generate less than 1 image" : "Não é possível gerar menos de 1 imagem",
+    "The task took too long and was aborted." : "A tarefa demorou demais e foi interrompida.",
     "Sunday" : "Domingo",
     "Monday" : "Segunda-feira",
     "Tuesday" : "Terça-feira",

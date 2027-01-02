@@ -22,7 +22,7 @@ interface IMetadataProvider {
 	 * defined in this class. If they do, they should make sure to use their
 	 * own namespace.
 	 *
-	 * @return String[] - A list of available keys
+	 * @return string[] - A list of available keys
 	 * @since 17.0.0
 	 */
 	public function getAllAvailableMetadataKeys():array;

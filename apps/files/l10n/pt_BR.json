@@ -69,6 +69,7 @@
     "Ownership transfer done" : "A transferência da propriedade foi finalizada",
     "Your ownership transfer of {path} to {user} has completed." : "A transferência da sua propriedade de {path} para {user} foi concluída.",
     "The ownership transfer of {path} from {user} has completed." : "A transferência da propriedade de {path} de {user} foi concluída.",
+    "File or folder" : "Arquivo ou pasta",
     "Name" : "Nome",
     "Owner" : "Proprietário",
     "Path" : "Caminho",

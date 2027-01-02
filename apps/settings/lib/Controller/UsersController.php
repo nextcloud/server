@@ -98,8 +98,6 @@ class UsersController extends Controller {
 
 	/**
 	 * Display users list template
-	 *
-	 * @return TemplateResponse
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
@@ -109,8 +107,6 @@ class UsersController extends Controller {
 
 	/**
 	 * Display users list template
-	 *
-	 * @return TemplateResponse
 	 */
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
@@ -256,7 +252,6 @@ class UsersController extends Controller {
 
 		Util::addStyle('settings', 'settings');
 		Util::addScript('settings', 'account-management');
-		Util::addStyle('settings', 'account-management');
 
 		return new TemplateResponse('settings', 'settings/empty', ['pageTitle' => $this->l10n->t('Settings')]);
 	}
@@ -264,8 +259,6 @@ class UsersController extends Controller {
 	/**
 	 * @param string $key
 	 * @param string $value
-	 *
-	 * @return JSONResponse
 	 */
 	#[AuthorizedAdminSetting(settings:Users::class)]
 	public function setPreference(string $key, string $value): JSONResponse {
@@ -292,7 +285,6 @@ class UsersController extends Controller {
 	 * Parse the app value for quota_present
 	 *
 	 * @param string $quotaPreset
-	 * @return array
 	 */
 	protected function parseQuotaPreset(string $quotaPreset): array {
 		// 1 GB, 5 GB, 10 GB => [1 GB, 5 GB, 10 GB]
@@ -313,8 +305,6 @@ class UsersController extends Controller {
 	 *
 	 *   - an encryption module is loaded and it uses per-user keys
 	 *   - encryption is enabled but no encryption modules are loaded
-	 *
-	 * @return bool
 	 */
 	protected function canAdminChangeUserPasswords(): bool {
 		$isEncryptionEnabled = $this->encryptionManager->isEnabled();
@@ -560,8 +550,6 @@ class UsersController extends Controller {
 
 	/**
 	 * get current timestamp
-	 *
-	 * @return int
 	 */
 	protected function getCurrentTime(): int {
 		return time();

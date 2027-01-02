@@ -71,6 +71,7 @@ OC.L10N.register(
     "Ownership transfer done" : "Направено е трансфер на сопственост",
     "Your ownership transfer of {path} to {user} has completed." : "Вашиот транфер на сопственост на {path} до {user} е комплетиран.",
     "The ownership transfer of {path} from {user} has completed." : "Трансферот на сопственост на {path} од {user} е комплетиран.",
+    "File or folder" : "Датотека или папка",
     "Name" : "Име",
     "Owner" : "Сопственик",
     "Path" : "Патека",

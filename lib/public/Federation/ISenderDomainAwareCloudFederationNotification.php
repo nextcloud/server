@@ -51,7 +51,7 @@ interface ISenderDomainAwareCloudFederationNotification extends ICloudFederation
 	 * Identifier assigned by the sending server to the underlying share
 	 *
 	 * @since 36.0.0
-	 * @deprecated 36.0.0 deprecated by the OCM specification, identify the share from {@see getNotification()} instead
+	 * @deprecated 36.0.0 deprecated by the OCM specification, identify the share from {@see self::getNotification()} instead
 	 */
 	public function getProviderId(): ?string;
 

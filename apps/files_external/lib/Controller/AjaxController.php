@@ -57,7 +57,6 @@ class AjaxController extends Controller {
 	 * @param string $pattern The search pattern
 	 * @param int|null $limit The maximum number of results to return
 	 * @param int|null $offset The offset from which to start returning results
-	 * @return JSONResponse
 	 */
 	#[AuthorizedAdminSetting(settings: Admin::class)]
 	public function getApplicableEntities(string $pattern = '', ?int $limit = null, ?int $offset = null): JSONResponse {
@@ -110,7 +109,6 @@ class AjaxController extends Controller {
 	 * @param string $uid
 	 * @param string $user
 	 * @param string $password
-	 * @return JSONResponse
 	 */
 	#[NoAdminRequired]
 	#[PasswordConfirmationRequired(strict: true)]

@@ -398,11 +398,11 @@ OC.L10N.register(
     "Share not found" : "Non se atopou a compartición",
     "Back to %s" : "Volver a %s",
     "Add to your Nextcloud" : "Engadir ao seu Nextcloud",
+    "Cannot share with a disabled account." : "Non se pode compartir cunha conta desactivada.",
     "Group sharing is disabled by the administrator" : "A opción de compartir en grupo foi desactivada pola administración desta instancia.",
     "Public link sharing is disabled by the administrator" : "Compartir por ligazón pública foi desactivado pola administración desta instancia.",
     "Sharing %1$s failed because the back end does not allow shares from type %2$s" : "Fallou a compartición de %1$s, xa que a infraestrutura non permite accións do tipo %2$s",
     "Public upload disabled by the administrator" : "O envío público foi desactivado pola administración desta instancia.",
-    "Tokens must contain at least 1 character and may only contain letters, numbers, or a hyphen" : "Os testemuños deben conter polo menos 1 carácter e só poden conter letras, números ou un guión",
     "Remove email" : "Retirar o correo",
     "Set the public share link token to something easy to remember or generate a new token. It is not recommended to use a guessable token for shares which contain sensitive information." : "Defina o testemuño de ligazón de compartición pública como algo doado de lembrar ou xere un novo testemuño. Non se recomenda empregar un testemuño doado de adiviñar para as comparticións que conteñan información confidencial."
 },

@@ -87,7 +87,6 @@ class DummyJobList extends JobList {
 	 *
 	 * @param $job
 	 * @param mixed $argument
-	 * @return bool
 	 */
 	#[\Override]
 	public function has($job, $argument): bool {

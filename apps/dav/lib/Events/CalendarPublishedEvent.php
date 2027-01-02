@@ -35,7 +35,6 @@ class CalendarPublishedEvent extends Event {
 	}
 
 	/**
-	 * @return int
 	 * @since 20.0.0
 	 */
 	public function getCalendarId(): int {
@@ -43,7 +42,6 @@ class CalendarPublishedEvent extends Event {
 	}
 
 	/**
-	 * @return array
 	 * @since 20.0.0
 	 */
 	public function getCalendarData(): array {
@@ -51,7 +49,6 @@ class CalendarPublishedEvent extends Event {
 	}
 
 	/**
-	 * @return string
 	 * @since 20.0.0
 	 */
 	public function getPublicUri(): string {

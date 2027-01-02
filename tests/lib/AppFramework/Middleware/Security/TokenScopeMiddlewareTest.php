@@ -176,6 +176,8 @@ class TokenScopeMiddlewareTest extends TestCase {
 			'sharee search' => [ShareesAPIController::class, 'search', SharingTokenScopes::SHARES_WRITE],
 			'recommended sharees' => [ShareesAPIController::class, 'findRecommended', SharingTokenScopes::SHARES_WRITE],
 			'direct link' => [DirectController::class, 'getUrl', SharingTokenScopes::SHARES_WRITE],
+			'transfer ownership' => [TransferOwnershipController::class, 'transfer', SharingTokenScopes::SHARES_WRITE],
+			'accept ownership transfer' => [TransferOwnershipController::class, 'accept', SharingTokenScopes::SHARES_WRITE],
 			'preview' => [PreviewController::class, 'getPreview', FilesTokenScopes::FILES_READ],
 			'preview by file id' => [PreviewController::class, 'getPreviewByFileId', FilesTokenScopes::FILES_READ],
 			'public share download' => [ShareController::class, 'downloadShare', FilesTokenScopes::FILES_READ],
@@ -205,8 +207,6 @@ class TokenScopeMiddlewareTest extends TestCase {
 
 	public static function filesWrites(): array {
 		return array_map(static fn (array $method) => [...$method, FilesTokenScopes::FILES_WRITE], [
-			'transfer ownership' => [TransferOwnershipController::class, 'transfer'],
-			'accept ownership transfer' => [TransferOwnershipController::class, 'accept'],
 			'reject ownership transfer' => [TransferOwnershipController::class, 'reject'],
 			'accept share' => [ShareAPIController::class, 'acceptShare'],
 			'accept share link' => [AcceptController::class, 'accept'],

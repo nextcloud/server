@@ -10,9 +10,11 @@ namespace OC\Route;
 
 use DirectoryIterator;
 use OC\AppFramework\Routing\RouteParser;
+use OC\Lockdown\LockdownManager;
 use OCP\App\AppPathNotFoundException;
 use OCP\App\IAppManager;
 use OCP\AppFramework\App;
+use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\Route as RouteAttribute;
 use OCP\Diagnostics\IEventLogger;
 use OCP\IConfig;
@@ -322,6 +324,9 @@ class Router implements IRouter {
 			unset($parameters['action']);
 			$application = $this->getApplicationClass($caller[0]);
 			\OC\AppFramework\App::main($caller[1], $caller[2], $application->getContainer(), $parameters);
+		} elseif ((isset($parameters['action']) || isset($parameters['file'])) && $this->container->get(LockdownManager::class)->isScoped()) {
+			// Legacy routes don't run the AppFramework middlewares, so no token scope can open them
+			http_response_code(Http::STATUS_FORBIDDEN);
 		} elseif (isset($parameters['action'])) {
 			$this->logger->warning('Deprecated action route used', ['parameters' => $parameters]);
 			$this->callLegacyActionRoute($parameters);
