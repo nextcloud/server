@@ -206,7 +206,12 @@ class DecryptAll {
 		$target = $path . '.decrypted.' . $this->getTimestamp();
 
 		try {
-			$this->rootView->copy($source, $target);
+			if ($this->rootView->copy($source, $target) === false) {
+				if ($this->rootView->file_exists($target)) {
+					$this->rootView->unlink($target);
+				}
+				throw new \Exception('Copy failed for ' . $source);
+			}
 			$this->rootView->touch($target, $fileInfo->getMTime());
 			$this->rootView->rename($target, $source);
 		} catch (DecryptionFailedException $e) {
