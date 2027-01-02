@@ -1039,20 +1039,35 @@ class Encryption extends Wrapper {
 
 	#[\Override]
 	public function writeStream(string $path, $stream, ?int $size = null): int {
-		// always fall back to fopen
+		// a plaintext write keeps the wrapped storage's own write, which an object
+		// store aborts when the source fails instead of publishing what was read so
+		// far; an encrypted target goes through fopen(), which keeps it encrypted
+		if (!$this->shouldEncrypt($path)) {
+			$entry = $this->getCache()->get($path);
+			if ($entry === false || empty($entry['encrypted'])) {
+				return parent::writeStream($path, $stream, $size);
+			}
+		}
+
 		$target = $this->fopen($path, 'w');
 		if ($target === false) {
 			throw new GenericFileException("Failed to open $path for writing");
 		}
-		$count = stream_copy_to_stream($stream, $target);
-		if ($count === false) {
-			$result = false;
-			$count = 0;
-		} else {
-			$result = true;
+		try {
+			$count = stream_copy_to_stream($stream, $target);
+			if ($count === false) {
+				$result = false;
+				$count = 0;
+			} else {
+				$result = true;
+			}
+		} finally {
+			// close the streams like Common::writeStream() does, also when the source
+			// fails: an encryption stream left open is only closed during engine
+			// shutdown, where its write-back into the storage layer crashes
+			fclose($stream);
+			fclose($target);
 		}
-		fclose($stream);
-		fclose($target);
 
 		// object store, stores the size after write and doesn't update this during scan
 		// manually store the unencrypted size

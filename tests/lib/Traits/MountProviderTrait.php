@@ -56,7 +56,7 @@ trait MountProviderTrait {
 			->willReturnCallback(function (IUser $user) {
 				if (isset($this->mounts[$user->getUID()])) {
 					return array_map(function ($config) {
-						return new MountPoint($config['storage'], $config['mountPoint'], $config['arguments'], $this->storageFactory);
+						return new MountPoint($config['storage'], $config['mountPoint'], $config['arguments'], $this->storageFactory, $config['mountOptions'] ?? null);
 					}, $this->mounts[$user->getUID()]);
 				} else {
 					return [];

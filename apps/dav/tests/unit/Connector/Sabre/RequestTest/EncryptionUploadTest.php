@@ -52,4 +52,11 @@ class EncryptionUploadTest extends UploadTest {
 		$this->loginWithEncryption($name);
 		$this->setupForUser($name, $password);
 	}
+
+	/**
+	 * The primary storage case needs the plain user setup of UploadTest.
+	 */
+	public static function storageProvider(): array {
+		return ['local storage' => [false]];
+	}
 }
