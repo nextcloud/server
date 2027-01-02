@@ -10,6 +10,8 @@ namespace OCA\DAV\Connector\Sabre;
 
 use Icewind\Streams\CallbackWrapper;
 use OC\Files\Filesystem;
+use OC\Files\Storage\Local;
+use OC\Files\Storage\Wrapper\Encryption;
 use OC\Files\Stream\HashWrapper;
 use OC\Files\View;
 use OCA\DAV\AppInfo\Application;
@@ -248,7 +250,12 @@ class File extends Node implements IFile {
 				}
 			}
 
-			if ($partStorage->instanceOfStorage(IWriteStreamStorage::class)) {
+			// only a part file is written natively: a target written in place keeps the assembly stream
+			$nativeCount = $needsPartFile && is_resource($data) ? $this->writeAssemblyNatively($data, $partStorage, $internalPartPath) : null;
+			if ($nativeCount !== null) {
+				$count = $nativeCount;
+				$result = true;
+			} elseif ($partStorage->instanceOfStorage(IWriteStreamStorage::class)) {
 				$isEOF = false;
 				$wrappedData = CallbackWrapper::wrap($data, null, null, null, null, function ($stream) use (&$isEOF): void {
 					$isEOF = feof($stream);
@@ -444,6 +451,91 @@ class File extends Node implements IFile {
 
 		if ($view) {
 			$this->emitPostHooks($exists);
+		}
+	}
+
+	/**
+	 * Copy the chunks of an assembly stream into the part file through plain file streams,
+	 * which lets PHP use the kernel copy (copy_file_range) instead of a userspace stream.
+	 *
+	 * @param resource $data
+	 * @return int|null the number of bytes written, or null if the storages do not allow it or the
+	 *                  native copy failed, in which case $data is untouched and can still be written
+	 * @throws Exception
+	 * @throws ServiceUnavailable
+	 */
+	private function writeAssemblyNatively($data, IStorage $partStorage, string $internalPartPath): ?int {
+		$nodes = AssemblyStream::getNodes($data);
+		if ($nodes === null || !$this->hasPlainFiles($partStorage)) {
+			return null;
+		}
+		$chunks = [];
+		foreach ($nodes as [$node, $size]) {
+			if (!$node instanceof self || !$this->hasPlainFiles($node->getFileInfo()->getStorage())) {
+				return null;
+			}
+			$chunks[] = [$node, $size];
+		}
+
+		// a quota does not limit a part file opened with fopen(), so a storage without free space
+		// is left to writeStream(), which refuses the write
+		if (!$partStorage->free_space($internalPartPath)) {
+			return null;
+		}
+
+		$target = $partStorage->fopen($internalPartPath, 'w');
+		if ($target === false) {
+			return null;
+		}
+
+		$count = 0;
+		try {
+			foreach ($chunks as [$chunk, $size]) {
+				if (!$this->copyChunk($chunk, $size, $target)) {
+					// PHP only falls back to a userspace copy for some kernel errors, so a failed
+					// native copy is retried through the assembly stream, which rewrites the target
+					// and rejects a chunk that does not hold its size
+					Server::get(LoggerInterface::class)->warning('Native chunk copy failed or did not match the chunk size, assembling through the assembly stream instead', ['app' => 'webdav']);
+					return null;
+				}
+				$count += $size;
+			}
+		} finally {
+			fclose($target);
+		}
+		fclose($data);
+		return $count;
+	}
+
+	private function hasPlainFiles(IStorage $storage): bool {
+		return $storage->instanceOfStorage(Local::class) && !$storage->instanceOfStorage(Encryption::class);
+	}
+
+	/**
+	 * @param int $size the size of the chunk when the assembly started
+	 * @param resource $target
+	 * @return bool whether exactly $size bytes were copied and the chunk holds no more
+	 * @throws Exception
+	 * @throws NotFound
+	 * @throws ServiceUnavailable
+	 */
+	private function copyChunk(File $chunk, int $size, $target): bool {
+		if (!$chunk->getFileInfo()->isReadable()) {
+			throw new NotFound();
+		}
+		$chunk->acquireLock(ILockingProvider::LOCK_SHARED);
+		try {
+			$source = $chunk->getFileInfo()->getStorage()->fopen($chunk->getFileInfo()->getInternalPath(), 'r');
+			if ($source === false) {
+				throw new ServiceUnavailable($this->l10n->t('Could not open file: %1$s (%2$d), file doesn\'t seem to exist', [$chunk->getPath(), $chunk->getId()]));
+			}
+			try {
+				return stream_copy_to_stream($source, $target, $size) === $size && fread($source, 1) === '';
+			} finally {
+				fclose($source);
+			}
+		} finally {
+			$chunk->releaseLock(ILockingProvider::LOCK_SHARED);
 		}
 	}
 

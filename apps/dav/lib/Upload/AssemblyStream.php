@@ -304,6 +304,19 @@ class AssemblyStream implements \Icewind\Streams\File {
 	}
 
 	/**
+	 * @param resource $stream
+	 * @return list<array{IFile, int}>|null the nodes in assembly order with their sizes as of
+	 *                                      stream_open, if $stream is an assembly stream
+	 */
+	public static function getNodes($stream): ?array {
+		$wrapper = stream_get_meta_data($stream)['wrapper_data'] ?? null;
+		if (!$wrapper instanceof self) {
+			return null;
+		}
+		return array_map(fn (IFile $node, int $size): array => [$node, $size], $wrapper->nodes, $wrapper->nodeSizes);
+	}
+
+	/**
 	 * @param IFile $node
 	 * @return resource
 	 */

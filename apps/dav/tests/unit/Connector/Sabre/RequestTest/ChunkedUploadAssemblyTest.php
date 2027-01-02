@@ -311,4 +311,52 @@ class ChunkedUploadAssemblyTest extends RequestTestCase {
 		$this->assertEquals($originalEtag, $view->getFileInfo($target)->getEtag());
 		$this->assertEmpty($this->listPartFiles($view), 'No stray part files');
 	}
+
+	public static function brokenChunkProvider(): array {
+		return [
+			'missing chunk' => ['missing'],
+			'chunk longer than its cached size' => ['long'],
+		];
+	}
+
+	/**
+	 * A chunk that is gone from storage or holds more than the
+	 * filecache claims must fail the assembly and leave the existing destination
+	 * file and its catalog entry untouched.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'brokenChunkProvider')]
+	public function testBrokenChunkKeepsOriginal(string $failure): void {
+		$user = self::getUniqueID();
+		$view = $this->setupUser($user, 'pass');
+
+		$this->putOriginal($view, $user, 'target.txt');
+		$originalEtag = $view->getFileInfo('target.txt')->getEtag();
+
+		$this->uploadChunks($view, $user, 'chunking-42');
+
+		$uploadsView = new View('/' . $user . '/uploads');
+		[$chunkStorage, $chunkInternalPath] = $uploadsView->resolvePath('chunking-42/00002');
+		while ($chunkStorage instanceof Wrapper) {
+			$chunkStorage = $chunkStorage->getWrapperStorage();
+		}
+		$this->assertInstanceOf(Local::class, $chunkStorage);
+		$chunkFile = $chunkStorage->getSourcePath($chunkInternalPath);
+		match ($failure) {
+			'missing' => unlink($chunkFile),
+			'long' => file_put_contents($chunkFile, 'b', FILE_APPEND),
+		};
+
+		try {
+			$status = $this->moveToDestination($view, $user, 'chunking-42', 'target.txt')->getStatus();
+		} catch (DavException $e) {
+			$status = $e->getHTTPCode();
+		}
+		$this->assertGreaterThanOrEqual(400, $status, 'A failed assembly must not report success');
+
+		[$targetStorage, $targetInternalPath] = $view->resolvePath('target.txt');
+		$this->assertEquals('the original content', $targetStorage->file_get_contents($targetInternalPath));
+		$this->assertEquals(strlen('the original content'), $view->getFileInfo('target.txt')->getSize());
+		$this->assertEquals($originalEtag, $view->getFileInfo('target.txt')->getEtag());
+		$this->assertEmpty($this->listPartFiles($view), 'No stray part files');
+	}
 }
