@@ -243,7 +243,7 @@ interface IUser {
 	 *
 	 * @param string|null $mailAddress
 	 * @since 9.0.0
-	 * @deprecated 23.0.0 use setSystemEMailAddress() or setPrimaryEMailAddress()
+	 * @deprecated 23.0.0 use {@see \OCP\IUser::setSystemEMailAddress()} or {@see \OCP\IUser::setPrimaryEMailAddress()}
 	 */
 	public function setEMailAddress($mailAddress): void;
 

@@ -65,7 +65,7 @@ interface IFilesMetadataManager {
 	 * @return IFilesMetadata
 	 * @throws FilesMetadataNotFoundException if not found
 	 * @since 28.0.0
-	 * @deprecated 36.0.0 use `getMetadataForNode` instead.
+	 * @deprecated 36.0.0 use {@see \OCP\FilesMetadata\IFilesMetadataManager::getMetadataForNode()} instead.
 	 */
 	public function getMetadata(int $fileId, bool $generate = false): IFilesMetadata;
 

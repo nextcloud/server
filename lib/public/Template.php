@@ -20,7 +20,7 @@ require_once __DIR__ . '/../private/Template/functions.php';
  * specific templates, add data and generate the html code
  *
  * @since 8.0.0
- * @deprecated 32.0.0 Use \OCP\Template\ITemplateManager instead
+ * @deprecated 32.0.0 Use {@see \OCP\Template\ITemplateManager} instead
  */
 class Template extends \OC_Template implements ITemplate {
 	/**
@@ -83,7 +83,7 @@ class Template extends \OC_Template implements ITemplate {
 	 * @param int $bytes in bytes
 	 * @return string size as string
 	 * @since 8.0.0
-	 * @deprecated 32.0.0 Use \OCP\Util::humanFileSize instead
+	 * @deprecated 32.0.0 Use {@see \OCP\Util::humanFileSize()} instead
 	 */
 	public static function human_file_size($bytes) {
 		return Util::humanFileSize($bytes);

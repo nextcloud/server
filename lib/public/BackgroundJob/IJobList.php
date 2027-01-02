@@ -87,7 +87,7 @@ interface IJobList {
 	 * @param IJob|class-string<IJob>|null $job
 	 * @return array<IJob>
 	 * @since 25.0.0
-	 * @deprecated 26.0.0 Use getJobsIterator instead to avoid duplicated job objects
+	 * @deprecated 26.0.0 Use {@see \OCP\BackgroundJob\IJobList::getJobsIterator()} instead to avoid duplicated job objects
 	 */
 	public function getJobs(IJob|string|null $job, ?int $limit, int $offset): array;
 

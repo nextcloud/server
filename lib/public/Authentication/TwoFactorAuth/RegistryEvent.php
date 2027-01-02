@@ -14,7 +14,7 @@ use OCP\IUser;
 
 /**
  * @since 15.0.0
- * @deprecated 28.0.0 Use TwoFactorProviderForUserRegistered or TwoFactorProviderForUserUnregistered instead
+ * @deprecated 28.0.0 Use {@see \OCP\Authentication\TwoFactorAuth\TwoFactorProviderForUserRegistered} or {@see \OCP\Authentication\TwoFactorAuth\TwoFactorProviderForUserUnregistered} instead
  * @see \OCP\Authentication\TwoFactorAuth\TwoFactorProviderForUserRegistered
  * @see \OCP\Authentication\TwoFactorAuth\TwoFactorProviderForUserUnregistered
  */

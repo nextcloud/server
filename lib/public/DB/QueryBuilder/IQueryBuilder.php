@@ -50,7 +50,7 @@ interface IQueryBuilder {
 
 	/**
 	 * @since 9.0.0
-	 * @deprecated 31.0.0 - use PARAM_DATETIME_MUTABLE instead
+	 * @deprecated 31.0.0 - use {@see \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_DATETIME_MUTABLE} instead
 	 */
 	public const PARAM_DATE = Types::DATETIME_MUTABLE;
 

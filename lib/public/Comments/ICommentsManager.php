@@ -112,7 +112,7 @@ interface ICommentsManager {
 	 * @param string $topmostParentId Limit the comments to a list of replies and its original root comment
 	 * @return list<IComment>
 	 * @since 14.0.0
-	 * @deprecated 24.0.0 - Use getCommentsWithVerbForObjectSinceComment instead
+	 * @deprecated 24.0.0 - Use {@see \OCP\Comments\ICommentsManager::getCommentsWithVerbForObjectSinceComment()} instead
 	 */
 	public function getForObjectSince(
 		string $objectType,
@@ -216,7 +216,7 @@ interface ICommentsManager {
 	 * @param string $verb
 	 * @return int
 	 * @since 21.0.0
-	 * @deprecated 24.0.0 - Use getNumberOfCommentsWithVerbsForObjectSinceComment instead
+	 * @deprecated 24.0.0 - Use {@see \OCP\Comments\ICommentsManager::getNumberOfCommentsWithVerbsForObjectSinceComment()} instead
 	 */
 	public function getNumberOfCommentsForObjectSinceComment(string $objectType, string $objectId, int $lastRead, string $verb = ''): int;
 
@@ -265,7 +265,7 @@ interface ICommentsManager {
 	 * @param IUser $user
 	 * @return array [$fileId => $unreadCount]
 	 * @since 12.0.0
-	 * @deprecated 29.0.0 use getNumberOfUnreadCommentsForObjects instead
+	 * @deprecated 29.0.0 use {@see \OCP\Comments\ICommentsManager::getNumberOfUnreadCommentsForObjects()} instead
 	 */
 	public function getNumberOfUnreadCommentsForFolder($folderId, IUser $user);
 

@@ -115,7 +115,7 @@ interface IResult {
 	 * @return mixed
 	 *
 	 * @since 21.0.0
-	 * @deprecated 21.0.0 use \OCP\DB\IResult::fetchOne
+	 * @deprecated 21.0.0 use {@see \OCP\DB\IResult::fetchOne()}
 	 */
 	public function fetchColumn();
 

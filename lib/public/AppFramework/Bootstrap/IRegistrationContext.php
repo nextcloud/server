@@ -177,7 +177,7 @@ interface IRegistrationContext {
 	 * @return void
 	 *
 	 * @since 20.0.0
-	 * @deprecated 34.0.0 Use registerAlternativeLoginProvider instead.
+	 * @deprecated 34.0.0 Use {@see \OCP\AppFramework\Bootstrap\IRegistrationContext::registerAlternativeLoginProvider()} instead.
 	 */
 	public function registerAlternativeLogin(string $class): void;
 
@@ -381,7 +381,7 @@ interface IRegistrationContext {
 	 * @param string[] $methods
 	 * @return void
 	 * @since 25.0.0
-	 * @deprecated 36.0.0 use \SensitiveParameter attribute instead
+	 * @deprecated 36.0.0 use {@see \SensitiveParameter} attribute instead
 	 */
 	public function registerSensitiveMethods(string $class, array $methods): void;
 

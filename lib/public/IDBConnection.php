@@ -109,7 +109,7 @@ interface IDBConnection {
 	 * @since 8.0.0
 	 * @throws Exception since 21.0.0
 	 *
-	 * @deprecated 21.0.0 use executeStatement
+	 * @deprecated 21.0.0 use {@see \OCP\IDBConnection::executeStatement()}
 	 *
 	 * @psalm-taint-sink sql $sql
 	 */
@@ -138,7 +138,7 @@ interface IDBConnection {
 	 * @return int the id of the inserted element
 	 * @since 6.0.0
 	 * @throws Exception since 21.0.0
-	 * @deprecated 21.0.0 use \OCP\DB\QueryBuilder\IQueryBuilder::getLastInsertId
+	 * @deprecated 21.0.0 use {@see \OCP\DB\QueryBuilder\IQueryBuilder::getLastInsertId()}
 	 */
 	public function lastInsertId(string $table): int;
 

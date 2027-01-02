@@ -32,7 +32,7 @@ interface ISearch {
 	 * @param int $offset
 	 * @return array{array, bool} with two elements, 1st ISearchResult as array, 2nd a bool indicating whether more result are available
 	 * @since 13.0.0
-	 * @deprecated 35.0.0 Use filteredSearch instead.
+	 * @deprecated 35.0.0 Use {@see \OCP\Collaboration\Collaborators\ISearch::filteredSearch()} instead.
 	 * @see AutoCompleteFilterEvent
 	 * @throws ContainerExceptionInterface
 	 */

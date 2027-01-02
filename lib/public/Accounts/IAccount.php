@@ -49,7 +49,7 @@ interface IAccount extends \JsonSerializable {
 	 * array.
 	 *
 	 * @since 15.0.0
-	 * @deprecated 22.0.0 use getAllProperties()
+	 * @deprecated 22.0.0 use {@see \OCP\Accounts\IAccount::getAllProperties()}
 	 */
 	public function getProperties(): array;
 
