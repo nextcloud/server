@@ -2910,14 +2910,19 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 					->andWhere($qb->expr()->eq('calendartype', $qb->createNamedParameter($calendarType)))
 					->andWhere($qb->expr()->isNull('deleted_at'));
 			} else {
+				// the highest id per uri is its most recent change, so only that row is returned
 				$qb = $this->db->getQueryBuilder();
-				$qb->select('uri', $qb->func()->max('operation'))
+				$latest = $this->db->getQueryBuilder();
+				$latest->selectAlias($latest->func()->max('id'), 'max_id')
 					->from('calendarchanges')
-					->where($qb->expr()->eq('calendarid', $qb->createNamedParameter($calendarId)))
-					->andWhere($qb->expr()->eq('calendartype', $qb->createNamedParameter($calendarType)))
-					->andWhere($qb->expr()->gte('synctoken', $qb->createNamedParameter($syncToken)))
-					->andWhere($qb->expr()->lt('synctoken', $qb->createNamedParameter($currentToken)))
+					->where($latest->expr()->eq('calendarid', $qb->createNamedParameter($calendarId)))
+					->andWhere($latest->expr()->eq('calendartype', $qb->createNamedParameter($calendarType)))
+					->andWhere($latest->expr()->gte('synctoken', $qb->createNamedParameter($syncToken)))
+					->andWhere($latest->expr()->lt('synctoken', $qb->createNamedParameter($currentToken)))
 					->groupBy('uri');
+				$qb->select('c.uri', 'c.operation')
+					->from('calendarchanges', 'c')
+					->innerJoin('c', $qb->createFunction('(' . $latest->getSQL() . ')'), 'latest', $qb->expr()->eq('c.id', 'latest.max_id'));
 			}
 			// evaluate if limit exists
 			if (is_numeric($limit)) {
@@ -2931,15 +2936,15 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 			if ($initialSync) {
 				$result['added'] = $stmt->fetchFirstColumn();
 			} else {
-				// \PDO::FETCH_NUM is needed due to the inconsistent field names
-				// produced by doctrine for MAX() with different databases
+				// the query returns one row per uri, its most recent change
 				while ($entry = $stmt->fetchNumeric()) {
-					// assign uri (column 0) to appropriate mutation based on operation (column 1)
+					$uri = (string)$entry[0];
 					// forced (int) is needed as doctrine with OCI returns the operation field as string not integer
-					match ((int)$entry[1]) {
-						1 => $result['added'][] = $entry[0],
-						2 => $result['modified'][] = $entry[0],
-						3 => $result['deleted'][] = $entry[0],
+					$operation = (int)$entry[1];
+					match ($operation) {
+						1 => $result['added'][] = $uri,
+						2 => $result['modified'][] = $uri,
+						3 => $result['deleted'][] = $uri,
 						default => $this->logger->debug('Unknown calendar change operation detected')
 					};
 				}
