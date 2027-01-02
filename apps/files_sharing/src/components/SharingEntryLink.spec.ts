@@ -37,9 +37,10 @@ window.OCA.Sharing = { ExternalShareActions: { state: { actions: [] } } }
 /**
  * Mount a link share entry with the action menu and the dialog rendering their content.
  */
-function mountEntry() {
+function mountEntry(url?: string) {
 	const share = new Share({
 		id: 1,
+		url,
 		share_type: ShareType.Link,
 		token: 'share-token',
 		permissions: 1,
@@ -61,18 +62,21 @@ function mountEntry() {
 }
 
 describe('SharingEntryLink QR code', () => {
-	it('shows the public share link as QR code', async () => {
-		const wrapper = mountEntry()
+	it.each([
+		[undefined, 'http://nextcloud.local/index.php/s/share-token'],
+		['https://public.example/s/share-token', 'https://public.example/s/share-token'],
+	])('shows the public share link as QR code with server URL %s', async (url, expected) => {
+		const wrapper = mountEntry(url)
 		expect(wrapper.find('.qr-code-dialog__img').exists()).toBe(false)
 		// the QR code is only generated once the dialog is opened
-		const qrCodeText = vi.mocked(useQRCode).mock.calls[0]![0] as () => string
+		const qrCodeText = vi.mocked(useQRCode).mock.calls.at(-1)![0] as () => string
 		expect(qrCodeText()).toBe('')
 
 		const button = wrapper.findAll('button').filter((button) => button.text() === 'Generate QR code').at(0)
 		await button.trigger('click')
 
 		const img = wrapper.find('.qr-code-dialog__img')
-		expect(img.attributes('src')).toBe('qr:http://nextcloud.local/index.php/s/share-token')
+		expect(img.attributes('src')).toBe(`qr:${expected}`)
 		expect(img.attributes('alt')).toBe('')
 	})
 })

@@ -6,6 +6,7 @@
 import type { ShareType } from '@nextcloud/sharing'
 import type { ShareAttribute } from '../sharing.d.ts'
 
+import { generateUrl, getBaseUrl } from '@nextcloud/router'
 import logger from '../services/logger.ts'
 import { isFileRequest } from '../services/SharingService.ts'
 
@@ -197,6 +198,10 @@ export default class Share {
 	}
 
 	// EXTRA DATA ---------------------------------------------------
+	get publicUrl(): string {
+		return this._share.url ?? generateUrl('/s/{token}', { token: this.token }, { baseURL: getBaseUrl() })
+	}
+
 	/**
 	 * Get the public share token
 	 */
