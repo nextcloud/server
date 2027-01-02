@@ -12,7 +12,7 @@ namespace OCP\Http\WellKnown;
 use OCP\IRequest;
 
 /**
- * The context object for \OCP\Http\IWellKnownHandler::handle
+ * The context object for {@see \OCP\Http\WellKnown\IHandler::handle()}
  *
  * Objects of this type will transport any optional information, e.g. the request
  * object through which the app well known handler can obtain URL parameters

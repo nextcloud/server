@@ -49,8 +49,8 @@ interface IManager {
 
 	/**
 	 * Will schedule an LLM inference process in the background. The result will become available
-	 * with the \OCP\LanguageModel\Events\TaskSuccessfulEvent
-	 * If inference fails a \OCP\LanguageModel\Events\TaskFailedEvent will be dispatched instead
+	 * with the {@see \OCP\TextProcessing\Events\TaskSuccessfulEvent}
+	 * If inference fails a {@see \OCP\TextProcessing\Events\TaskFailedEvent} will be dispatched instead
 	 *
 	 * @param Task $task The task to schedule
 	 * @throws PreConditionNotMetException If no or not the requested provider was registered but this method was still called

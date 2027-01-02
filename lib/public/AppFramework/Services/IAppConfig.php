@@ -83,7 +83,7 @@ interface IAppConfig {
 	 * @param string $value the value that should be stored
 	 * @return void
 	 * @since 20.0.0
-	 * @deprecated 29.0.0 use {@see setAppValueString()}
+	 * @deprecated 29.0.0 use {@see self::setAppValueString()}
 	 */
 	public function setAppValue(string $key, string $value): void;
 
@@ -93,7 +93,7 @@ interface IAppConfig {
 	 * If config key is already known with the exact same config value, the database is not updated.
 	 * If config key is not supposed to be read during the boot of the cloud, it is advised to set it as lazy loaded.
 	 *
-	 * If config value was previously stored as sensitive or lazy loaded, status cannot be altered without using {@see deleteKey()} first
+	 * If config value was previously stored as sensitive or lazy loaded, status cannot be altered without using {@see self::deleteAppValue()} first
 	 *
 	 * @param string $key config key
 	 * @param string $value config value
@@ -112,12 +112,12 @@ interface IAppConfig {
 	 * When handling huge value around and/or above 2,147,483,647, a debug log will be generated
 	 * on 64bits system, as php int type reach its limit (and throw an exception) on 32bits when using huge numbers.
 	 *
-	 * When using huge numbers, it is advised to use {@see \OCP\Util::numericToNumber()} and {@see setValueString()}
+	 * When using huge numbers, it is advised to use {@see \OCP\Util::numericToNumber()} and {@see self::setAppValueString()}
 	 *
 	 * If config key is already known with the exact same config value, the database is not updated.
 	 * If config key is not supposed to be read during the boot of the cloud, it is advised to set it as lazy loaded.
 	 *
-	 * If config value was previously stored as sensitive or lazy loaded, status cannot be altered without using {@see deleteKey()} first
+	 * If config value was previously stored as sensitive or lazy loaded, status cannot be altered without using {@see self::deleteAppValue()} first
 	 *
 	 * @param string $key config key
 	 * @param int $value config value
@@ -136,7 +136,7 @@ interface IAppConfig {
 	 * If config key is already known with the exact same config value, the database is not updated.
 	 * If config key is not supposed to be read during the boot of the cloud, it is advised to set it as lazy loaded.
 	 *
-	 * If config value was previously stored as sensitive or lazy loaded, status cannot be altered without using {@see deleteKey()} first
+	 * If config value was previously stored as sensitive or lazy loaded, status cannot be altered without using {@see self::deleteAppValue()} first
 	 *
 	 * @param string $key config key
 	 * @param float $value config value
@@ -155,7 +155,7 @@ interface IAppConfig {
 	 * If config key is already known with the exact same config value, the database is not updated.
 	 * If config key is not supposed to be read during the boot of the cloud, it is advised to set it as lazy loaded.
 	 *
-	 * If config value was previously stored as lazy loaded, status cannot be altered without using {@see deleteKey()} first
+	 * If config value was previously stored as lazy loaded, status cannot be altered without using {@see self::deleteAppValue()} first
 	 *
 	 * @param string $key config key
 	 * @param bool $value config value
@@ -173,7 +173,7 @@ interface IAppConfig {
 	 * If config key is already known with the exact same config value, the database is not updated.
 	 * If config key is not supposed to be read during the boot of the cloud, it is advised to set it as lazy loaded.
 	 *
-	 * If config value was previously stored as sensitive or lazy loaded, status cannot be altered without using {@see deleteKey()} first
+	 * If config value was previously stored as sensitive or lazy loaded, status cannot be altered without using {@see self::deleteAppValue()} first
 	 *
 	 * @param string $key config key
 	 * @param array $value config value
@@ -194,7 +194,7 @@ interface IAppConfig {
 	 *
 	 * @return string the saved value
 	 * @since 20.0.0
-	 * @deprecated 29.0.0 use {@see getAppValueString()}
+	 * @deprecated 29.0.0 use {@see self::getAppValueString()}
 	 */
 	public function getAppValue(string $key, string $default = ''): string;
 

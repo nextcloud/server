@@ -43,7 +43,7 @@ interface IUser {
 	/**
 	 * The display name stored for the user.
 	 *
-	 * Unlike {@see getDisplayName()}, this does not fall back to the user id.
+	 * Unlike {@see self::getDisplayName()}, this does not fall back to the user id.
 	 * An empty string means no display name is stored.
 	 *
 	 * @since 36.0.0

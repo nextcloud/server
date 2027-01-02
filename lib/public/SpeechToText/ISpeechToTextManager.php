@@ -32,7 +32,7 @@ interface ISpeechToTextManager {
 
 	/**
 	 * Will schedule a transcription process in the background. The result will become available
-	 * with the \OCP\SpeechToText\Events\TranscriptionFinishedEvent
+	 * with the {@see \OCP\SpeechToText\Events\TranscriptionSuccessfulEvent}
 	 * You should add context information to the context array to re-identify the transcription result as
 	 * belonging to your transcription request.
 	 *

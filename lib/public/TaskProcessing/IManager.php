@@ -189,7 +189,7 @@ interface IManager {
 	/**
 	 * Atomically claim the oldest scheduled task of the given task types and mark it RUNNING.
 	 *
-	 * Unlike {@see getNextScheduledTask} (which only fetches) this both selects and
+	 * Unlike {@see self::getNextScheduledTask()} (which only fetches) this both selects and
 	 * locks the task in one step, so concurrent workers never claim the same task.
 	 * On databases supporting it this uses SELECT ... FOR UPDATE SKIP LOCKED; on
 	 * SQLite it falls back to a bounded lock-and-retry. The task is only ever

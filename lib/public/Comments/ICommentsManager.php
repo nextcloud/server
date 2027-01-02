@@ -21,7 +21,7 @@ use OCP\PreConditionNotMetException;
 interface ICommentsManager {
 	/**
 	 * @const DELETED_USER type and id for a user that has been deleted
-	 * @see deleteReferencesOfActor
+	 * @see self::deleteReferencesOfActor()
 	 * @since 9.0.0
 	 *
 	 * To be used as replacement for user type actors in deleteReferencesOfActor().

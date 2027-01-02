@@ -38,7 +38,7 @@ final class NodeResource implements InteractionResource {
 	}
 
 	/**
-	 * If you need to check the node permissions, use {@see getNodePermissions} instead.
+	 * If you need to check the node permissions, use {@see self::getNodePermissions()} instead.
 	 *
 	 * @since 34.0.2
 	 */

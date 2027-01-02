@@ -70,7 +70,7 @@ interface IProfiler {
 
 	/**
 	 * Set if the profiler is enabled.
-	 * @see isEnabled
+	 * @see self::isEnabled()
 	 * @since 24.0.0
 	 */
 	public function setEnabled(bool $enabled): void;

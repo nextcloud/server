@@ -58,7 +58,7 @@ interface ISearch {
 
 	/**
 	 * @param array{shareType: IShare::TYPE_*, class: class-string<ISearchPlugin>} $pluginInfo
-	 *                                                                                         with keys 'shareType' containing the name of a corresponding constant in \OCP\IShare and
+	 *                                                                                         with keys 'shareType' containing the name of a corresponding constant in {@see \OCP\Share\IShare} and
 	 *                                                                                         'class' with the class name of the plugin
 	 * @since 13.0.0
 	 * @note Due to legacy reasons, shareType also accept a string of the for 'SHARE_TYPE_*' matching the constants from IShare::TYPE_*

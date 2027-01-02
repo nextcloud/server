@@ -15,7 +15,7 @@ namespace OCP\Files;
 interface IFilenameValidator {
 
 	/**
-	 * It is recommended to use `\OCP\Files\Storage\IStorage::isFileValid` instead as this
+	 * It is recommended to use {@see \OCP\Files\Storage\IStorage::verifyPath()} instead as this
 	 * only checks if the filename is valid in general but not for a specific storage
 	 * which might have additional naming rules.
 	 *
@@ -26,7 +26,7 @@ interface IFilenameValidator {
 	public function isFilenameValid(string $filename): bool;
 
 	/**
-	 * It is recommended to use `\OCP\Files\Storage\IStorage::isFileValid` instead as this
+	 * It is recommended to use {@see \OCP\Files\Storage\IStorage::verifyPath()} instead as this
 	 * only checks if the filename is valid in general but not for a specific storage
 	 * which might have additional naming rules.
 	 *

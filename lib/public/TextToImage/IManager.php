@@ -43,8 +43,8 @@ interface IManager {
 
 	/**
 	 * Will schedule a TextToImage process in the background. The result will become available
-	 * with the \OCP\TextToImage\TaskSuccessfulEvent
-	 * If inference fails a \OCP\TextToImage\Events\TaskFailedEvent will be dispatched instead
+	 * with the {@see \OCP\TextToImage\Events\TaskSuccessfulEvent}
+	 * If inference fails a {@see \OCP\TextToImage\Events\TaskFailedEvent} will be dispatched instead
 	 *
 	 * @param Task $task The task to schedule
 	 * @throws PreConditionNotMetException If no provider was registered but this method was still called

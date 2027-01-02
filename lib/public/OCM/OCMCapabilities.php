@@ -18,7 +18,7 @@ use OCP\AppFramework\Attribute\Consumable;
  * Capabilities are advertised by remote OCM peers via the discovery document and
  * indicate which optional features the peer implements (e.g. `exchange-token`,
  * `notifications`, ...). Use the named `has*()` methods for the capabilities
- * defined by the OCM spec, or {@see has()} for arbitrary capability strings.
+ * defined by the OCM spec, or {@see self::has()} for arbitrary capability strings.
  *
  * @link https://github.com/cs3org/OCM-API/
  * @since 33.0.0
