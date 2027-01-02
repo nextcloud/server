@@ -65,7 +65,7 @@ interface IManager {
 	 * execution is deferred to a background job
 	 *
 	 * @param Task $task The task to schedule
-	 * @returns bool A boolean indicating whether the task was run synchronously (`true`) or offloaded to a background job (`false`)
+	 * @return bool A boolean indicating whether the task was run synchronously (`true`) or offloaded to a background job (`false`)
 	 * @throws PreConditionNotMetException If no or not the requested provider was registered but this method was still called
 	 * @throws TaskFailureException If running the task failed
 	 * @throws Exception storing the task in the database failed

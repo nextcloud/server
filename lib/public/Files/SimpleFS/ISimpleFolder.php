@@ -94,7 +94,7 @@ interface ISimpleFolder {
 	 * Get or create new folder if the folder does not already exist.
 	 *
 	 * @param string $path relative path of the file or folder
-	 * @throw NotPermittedException
+	 * @throws NotPermittedException
 	 * @since 35.0.0
 	 */
 	public function getOrCreateFolder(string $path, int $maxRetries = 5): ISimpleFolder;
