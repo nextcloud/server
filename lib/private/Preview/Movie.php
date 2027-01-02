@@ -363,14 +363,8 @@ class Movie extends ProviderV2 {
 		$returnCode = -1;
 		$output = '';
 		if (is_resource($proc)) {
-			stream_set_blocking($pipes[1], false);
-			stream_set_blocking($pipes[2], false);
-			// Read stderr before stdout: ffmpeg's stderr can exceed 64KB (OS pipe buffer) for certain
-			// files, causing a deadlock if stdout is read first. stdout is always empty.
-			$stderr = trim(stream_get_contents($pipes[2]));
-			$stdout = trim(stream_get_contents($pipes[1]));
+			$output = $this->readOutput($pipes);
 			$returnCode = proc_close($proc);
-			$output = $stdout . $stderr;
 		}
 
 		Server::get(LoggerInterface::class)->debug(
@@ -392,5 +386,32 @@ class Movie extends ProviderV2 {
 
 		unlink($tmpPath);
 		return null;
+	}
+
+	/**
+	 * Read both output pipes until the process closes them.
+	 *
+	 * The process blocks when one of the pipes is full, and can fail when they are closed early.
+	 *
+	 * @param array<int, resource> $pipes stdout (1) and stderr (2)
+	 */
+	private function readOutput(array $pipes): string {
+		$output = [1 => '', 2 => ''];
+		$open = $pipes;
+		while ($open !== []) {
+			$read = $open;
+			$write = $except = null;
+			if (stream_select($read, $write, $except, null) === false) {
+				break;
+			}
+			foreach ($read as $index => $pipe) {
+				$output[$index] .= fread($pipe, 8192);
+				if (feof($pipe)) {
+					unset($open[$index]);
+				}
+			}
+		}
+		array_map(fclose(...), $pipes);
+		return trim($output[1]) . trim($output[2]);
 	}
 }
