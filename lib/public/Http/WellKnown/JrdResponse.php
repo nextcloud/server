@@ -103,9 +103,7 @@ final class JrdResponse implements IResponse {
 	 * @param string|null $type https://tools.ietf.org/html/rfc7033#section-4.4.4.2
 	 * @param string|null $href https://tools.ietf.org/html/rfc7033#section-4.4.4.3
 	 * @param string[]|null $titles https://tools.ietf.org/html/rfc7033#section-4.4.4.4
-	 * @param string|null $properties https://tools.ietf.org/html/rfc7033#section-4.4.4.5
-	 *
-	 * @psalm-param array<string,(string|null)>|null $properties https://tools.ietf.org/html/rfc7033#section-4.4.4.5
+	 * @param array<string,(string|null)>|null $properties https://tools.ietf.org/html/rfc7033#section-4.4.4.5
 	 *
 	 * @return JrdResponse
 	 * @since 21.0.0
