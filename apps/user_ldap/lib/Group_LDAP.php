@@ -908,6 +908,14 @@ class Group_LDAP extends ABackend implements GroupInterface, IGroupLDAP, IGetDis
 			return [];
 		}
 
+		$userFilter = $this->access->connection->ldapUserFilter;
+		if ($search !== '') {
+			$userFilter = $this->access->combineFilterWithAnd([
+				$this->access->getFilterPartForUserSearch($search),
+				$userFilter
+			]);
+		}
+
 		$groupUsers = [];
 		$attrs = $this->access->userManager->getAttributes(true);
 		foreach ($members as $member) {
@@ -922,10 +930,7 @@ class Group_LDAP extends ABackend implements GroupInterface, IGroupLDAP, IGetDis
 					//we got uids, need to get their DNs to 'translate' them to user names
 					$filter = $this->access->combineFilterWithAnd([
 						str_replace('%uid', $this->access->escapeFilterPart($member), $this->access->connection->ldapLoginFilter),
-						$this->access->combineFilterWithAnd([
-							$this->access->getFilterPartForUserSearch($search),
-							$this->access->connection->ldapUserFilter
-						])
+						$userFilter
 					]);
 					$ldap_users = $this->access->fetchListOfUsers($filter, $attrs, 1);
 					if (empty($ldap_users)) {
@@ -950,12 +955,7 @@ class Group_LDAP extends ABackend implements GroupInterface, IGroupLDAP, IGetDis
 						break;
 					}
 					if ($userExists === null || $search !== '') {
-						if (!$this->access->readAttribute($member,
-							$this->access->connection->ldapUserDisplayName,
-							$this->access->combineFilterWithAnd([
-								$this->access->getFilterPartForUserSearch($search),
-								$this->access->connection->ldapUserFilter
-							]))) {
+						if (!is_array($this->access->readAttribute($member, '', $userFilter))) {
 							if ($search === '') {
 								$this->access->connection->writeToCache($userExistsCacheKey, false);
 							}
