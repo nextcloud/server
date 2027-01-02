@@ -41,6 +41,7 @@ use OCP\Log\Audit\CriticalActionPerformedEvent;
 use OCP\Mail\Headers\AutoSubmitted;
 use OCP\Mail\IMailer;
 use OCP\PreConditionNotMetException;
+use OCP\Security\Events\PasswordResetRequestedEvent;
 use OCP\Security\VerificationToken\InvalidTokenException;
 use OCP\Security\VerificationToken\IVerificationToken;
 use OCP\Server;
@@ -163,13 +164,18 @@ class LostController extends Controller {
 
 		$user = $this->userManager->getUserNameFromLoginName($user);
 
+		$event = new PasswordResetRequestedEvent($user);
+
 		// FIXME: use HTTP error codes
 		try {
-			$this->sendEmail($user);
+			$this->eventDispatcher->dispatchTyped($event);
+			if (!$event->isEmailPrevented()) {
+				$this->sendEmail($user);
+			}
 		} catch (ResetPasswordException $e) {
 			// Ignore the error since we do not want to leak this info
 			$this->logger->warning('Could not send password reset email: ' . $e->getMessage());
-		} catch (Exception $e) {
+		} catch (\Throwable $e) {
 			$this->logger->error($e->getMessage(), ['exception' => $e]);
 		}
 
