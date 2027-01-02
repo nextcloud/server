@@ -485,6 +485,24 @@ class EncryptionTest extends Storage {
 		$this->assertSame(['/test.txt' => 42], $this->getRememberedUnencryptedSizes($instance));
 	}
 
+	public static function dataUnlink(): array {
+		return [
+			'file is deleted' => [true],
+			'storage fails to delete the file' => [false],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataUnlink')]
+	public function testUnlinkDeletesKeysOnlyIfFileIsDeleted(bool $isDeleted): void {
+		[$instance, $sourceStorage] = $this->getInstanceWithMockedStorage();
+		$sourceStorage->expects($this->once())->method('unlink')->with('/test.txt')->willReturn($isDeleted);
+		$this->keyStore->expects($isDeleted ? $this->once() : $this->never())
+			->method('deleteAllFileKeys')
+			->with('/test.txt');
+
+		$this->assertSame($isDeleted, $instance->unlink('/test.txt'));
+	}
+
 	public function testUnencryptedSizeIsForgottenOnUnlink(): void {
 		[$instance, $sourceStorage] = $this->getInstanceWithMockedStorage();
 		$sourceStorage->expects($this->once())->method('unlink')->with('/test.txt')->willReturn(true);
