@@ -21,6 +21,7 @@ use OCP\App\IAppManager;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\Constants;
 use OCP\Files\IRootFolder;
+use OCP\Files\NotFoundException;
 use OCP\IConfig;
 use OCP\IUserManager;
 use OCP\Server;
@@ -174,7 +175,11 @@ class UpdaterTest extends TestCase {
 			$this->assertSame([], array_map(fn (IShare $share) => $share->getId(), $this->shareManager->getSharesBy(self::TEST_FILES_SHARING_API_USER2, IShare::TYPE_USER, onlyValid: false)));
 		} finally {
 			$rootFolder->get('/' . self::TEST_FILES_SHARING_API_USER2 . '/files_trashbin')->delete();
-			$rootFolder->getUserFolder(self::TEST_FILES_SHARING_API_USER1)->get('inbox')->delete();
+			try {
+				$rootFolder->getUserFolder(self::TEST_FILES_SHARING_API_USER1)->get('inbox')->delete();
+			} catch (NotFoundException) {
+				// nothing to delete
+			}
 			if ($status === false) {
 				$appManager->disableApp('files_trashbin');
 			}

@@ -42,6 +42,7 @@ class ComposerStaticInitSharing
         'OCA\\Sharing\\Command\\UpdateShareUserStatus' => __DIR__ . '/..' . '/../lib/Command/UpdateShareUserStatus.php',
         'OCA\\Sharing\\Controller\\ApiV1Controller' => __DIR__ . '/..' . '/../lib/Controller/ApiV1Controller.php',
         'OCA\\Sharing\\Middleware\\ShareApiEnabledMiddleware' => __DIR__ . '/..' . '/../lib/Middleware/ShareApiEnabledMiddleware.php',
+        'OCA\\Sharing\\Migration\\EnsureLocalInstanceMapping' => __DIR__ . '/..' . '/../lib/Migration/EnsureLocalInstanceMapping.php',
         'OCA\\Sharing\\Migration\\Version1000Date20250929161325' => __DIR__ . '/..' . '/../lib/Migration/Version1000Date20250929161325.php',
         'OCA\\Sharing\\Migration\\Version1000Date20260731171922' => __DIR__ . '/..' . '/../lib/Migration/Version1000Date20260731171922.php',
         'OCA\\Sharing\\Migration\\Version1000Date20260826073021' => __DIR__ . '/..' . '/../lib/Migration/Version1000Date20260826073021.php',
@@ -49,6 +50,8 @@ class ComposerStaticInitSharing
         'OCA\\Sharing\\Migration\\Version1000Date20260826122228' => __DIR__ . '/..' . '/../lib/Migration/Version1000Date20260826122228.php',
         'OCA\\Sharing\\Migration\\Version2000Date20261013142538' => __DIR__ . '/..' . '/../lib/Migration/Version2000Date20261013142538.php',
         'OCA\\Sharing\\Migration\\Version2000Date20261014182648' => __DIR__ . '/..' . '/../lib/Migration/Version2000Date20261014182648.php',
+        'OCA\\Sharing\\Migration\\Version2000Date20261101154320' => __DIR__ . '/..' . '/../lib/Migration/Version2000Date20261101154320.php',
+        'OCA\\Sharing\\Migration\\Version2000Date20261230174742' => __DIR__ . '/..' . '/../lib/Migration/Version2000Date20261230174742.php',
         'OCA\\Sharing\\ResponseDefinitions' => __DIR__ . '/..' . '/../lib/ResponseDefinitions.php',
     );
 

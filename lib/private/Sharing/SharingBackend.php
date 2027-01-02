@@ -90,7 +90,7 @@ final readonly class SharingBackend implements ISharingBackend {
 			->selectDistinct('id')
 			->from('sharing_share')
 			->where($qb->expr()->eq('owner_user_id', $qb->createNamedParameter($owner->userId)))
-			->andWhere($this->isNullOrEqual($qb, 'owner_instance_id', $this->instanceMapper->getInstanceId($owner->instance)));
+			->andWhere($qb->expr()->eq('owner_instance_id', $qb->createNamedParameter($this->instanceMapper->getInstanceId($owner->instance), IQueryBuilder::PARAM_INT)));
 
 		$result = $qb->executeQuery();
 
@@ -278,7 +278,7 @@ final readonly class SharingBackend implements ISharingBackend {
 				$qb->expr()->eq('recipient_class_id', $qb->createNamedParameter($this->classMapper->getClassId($recipient->class), IQueryBuilder::PARAM_INT))
 			)
 			->andWhere($qb->expr()->eq('recipient_value', $qb->createNamedParameter($recipient->value)))
-			->andWhere($this->isNullOrEqual($qb, 'recipient_instance_id', $this->instanceMapper->getInstanceId($recipient->instance)))
+			->andWhere($qb->expr()->eq('recipient_instance_id', $qb->createNamedParameter($this->instanceMapper->getInstanceId($recipient->instance), IQueryBuilder::PARAM_INT)))
 			->executeStatement();
 		if ($rowCount === 0) {
 			throw new ShareNotFoundException();
@@ -297,7 +297,7 @@ final readonly class SharingBackend implements ISharingBackend {
 				$qb->expr()->eq('recipient_class_id', $qb->createNamedParameter($this->classMapper->getClassId($recipient->class), IQueryBuilder::PARAM_INT))
 			)
 			->andWhere($qb->expr()->eq('recipient_value', $qb->createNamedParameter($recipient->value)))
-			->andWhere($this->isNullOrEqual($qb, 'recipient_instance_id', $this->instanceMapper->getInstanceId($recipient->instance)))
+			->andWhere($qb->expr()->eq('recipient_instance_id', $qb->createNamedParameter($this->instanceMapper->getInstanceId($recipient->instance), IQueryBuilder::PARAM_INT)))
 			->executeQuery();
 
 		/** @var list<non-empty-string|int> $ids */
@@ -315,7 +315,7 @@ final readonly class SharingBackend implements ISharingBackend {
 				$qb->expr()->eq('recipient_class_id', $qb->createNamedParameter($this->classMapper->getClassId($recipient->class), IQueryBuilder::PARAM_INT))
 			)
 			->andWhere($qb->expr()->eq('recipient_value', $qb->createNamedParameter($recipient->value)))
-			->andWhere($this->isNullOrEqual($qb, 'recipient_instance_id', $this->instanceMapper->getInstanceId($recipient->instance)))
+			->andWhere($qb->expr()->eq('recipient_instance_id', $qb->createNamedParameter($this->instanceMapper->getInstanceId($recipient->instance), IQueryBuilder::PARAM_INT)))
 			->executeStatement();
 
 		return $ids;
@@ -330,7 +330,7 @@ final readonly class SharingBackend implements ISharingBackend {
 			->selectDistinct('share_id')
 			->from('sharing_share_recipients')
 			->where($qb->expr()->eq('initiator_user_id', $qb->createNamedParameter($initiator->userId)))
-			->andWhere($this->isNullOrEqual($qb, 'initiator_instance_id', $this->instanceMapper->getInstanceId($initiator->instance)));
+			->andWhere($qb->expr()->eq('initiator_instance_id', $qb->createNamedParameter($this->instanceMapper->getInstanceId($initiator->instance), IQueryBuilder::PARAM_INT)));
 
 		$result = $qb->executeQuery();
 
@@ -352,7 +352,7 @@ final readonly class SharingBackend implements ISharingBackend {
 				->set('initiator_instance_id', $qb->createNamedParameter($this->instanceMapper->getInstanceId($owner->instance), IQueryBuilder::PARAM_INT))
 				->where($qb->expr()->eq('share_id', $qb->createNamedParameter($id)))
 				->andWhere($qb->expr()->eq('initiator_user_id', $qb->createNamedParameter($initiator->userId)))
-				->andWhere($this->isNullOrEqual($qb, 'initiator_instance_id', $this->instanceMapper->getInstanceId($initiator->instance)));
+				->andWhere($qb->expr()->eq('initiator_instance_id', $qb->createNamedParameter($this->instanceMapper->getInstanceId($initiator->instance), IQueryBuilder::PARAM_INT)));
 
 			$qb->executeStatement();
 		}
@@ -373,7 +373,7 @@ final readonly class SharingBackend implements ISharingBackend {
 				$qb->expr()->eq('recipient_class_id', $qb->createNamedParameter($this->classMapper->getClassId($recipient->class), IQueryBuilder::PARAM_INT))
 			)
 			->andWhere($qb->expr()->eq('recipient_value', $qb->createNamedParameter($recipient->value)))
-			->andWhere($this->isNullOrEqual($qb, 'recipient_instance_id', $this->instanceMapper->getInstanceId($recipient->instance)))
+			->andWhere($qb->expr()->eq('recipient_instance_id', $qb->createNamedParameter($this->instanceMapper->getInstanceId($recipient->instance), IQueryBuilder::PARAM_INT)))
 			->executeStatement();
 		if ($rowCount === 0) {
 			throw new ShareNotFoundException();
@@ -467,7 +467,7 @@ final readonly class SharingBackend implements ISharingBackend {
 				$qb->expr()->eq('recipient_class_id', $qb->createNamedParameter($this->classMapper->getClassId($recipient->class), IQueryBuilder::PARAM_INT))
 			)
 			->andWhere($qb->expr()->eq('recipient_value', $qb->createNamedParameter($recipient->value)))
-			->andWhere($this->isNullOrEqual($qb, 'recipient_instance_id', $this->instanceMapper->getInstanceId($recipient->instance)))
+			->andWhere($qb->expr()->eq('recipient_instance_id', $qb->createNamedParameter($this->instanceMapper->getInstanceId($recipient->instance), IQueryBuilder::PARAM_INT)))
 			->executeQuery();
 
 		/** @var int|string|false $recipientId */
@@ -579,7 +579,7 @@ final readonly class SharingBackend implements ISharingBackend {
 			->from('sharing_share')
 			->where($qb->expr()->eq('id', $qb->createNamedParameter($id)));
 
-		/** @var array{owner_user_id: non-empty-string, owner_instance_id: int|string|null}|false $row */
+		/** @var array{owner_user_id: non-empty-string, owner_instance_id: int|string}|false $row */
 		$row = $qb->executeQuery()->fetchAssociative();
 		if ($row === false) {
 			throw new ShareNotFoundException();
@@ -688,7 +688,7 @@ final readonly class SharingBackend implements ISharingBackend {
 							),
 							// TODO: Add chunking
 							$qb->expr()->in('sr.recipient_value', $qb->createNamedParameter($recipientValues, IQueryBuilder::PARAM_STR_ARRAY)),
-							$qb->expr()->isNull('sr.recipient_instance_id'),
+							$qb->expr()->eq('sr.recipient_instance_id', $qb->createNamedParameter($this->instanceMapper->getInstanceId(null), IQueryBuilder::PARAM_INT)),
 						)
 					);
 				}
@@ -758,7 +758,7 @@ final readonly class SharingBackend implements ISharingBackend {
 			}
 
 			$result = $qb->executeQuery();
-			/** @var list<array{id: int|string, owner_user_id: non-empty-string, owner_instance_id: int|string|null, last_updated: int|string, state_id: int|string}> $rows */
+			/** @var list<array{id: int|string, owner_user_id: non-empty-string, owner_instance_id: int|string, last_updated: int|string, state_id: int|string}> $rows */
 			$rows = $result->fetchAll();
 			foreach ($rows as $row) {
 				$ownerUserId = $row['owner_user_id'];
@@ -923,9 +923,10 @@ final readonly class SharingBackend implements ISharingBackend {
 					'sr.initiator_instance_id',
 				)
 				->from('sharing_share_recipients', 'sr')
-				->where($qb->expr()->in('sr.share_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_STR_ARRAY)));
+				->where($qb->expr()->in('sr.share_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_STR_ARRAY)))
+				->orderBy('id', \SortDirection::Ascending);
 
-			/** @var array{id: int|string, share_id: int|string, recipient_class_id: int|string, recipient_value: non-empty-string, recipient_instance_id: int|string|null, recipient_secret: non-empty-string, initiator_user_id: non-empty-string, initiator_instance_id: int|string|null} $row */
+			/** @var array{id: int|string, share_id: int|string, recipient_class_id: int|string, recipient_value: non-empty-string, recipient_instance_id: int|string, recipient_secret: non-empty-string, initiator_user_id: non-empty-string, initiator_instance_id: int|string} $row */
 			foreach ($qb->executeQuery()->fetchAll() as $row) {
 				/** @var class-string<IShareRecipientType> $typeClass */
 				$typeClass = $this->classMapper->getClassName((int)$row['recipient_class_id']);
@@ -1366,11 +1367,11 @@ final readonly class SharingBackend implements ISharingBackend {
 				$query->expr()->orX(
 					$query->expr()->andX(
 						$query->expr()->eq('s.owner_user_id', $query->createNamedParameter($user->userId)),
-						$this->isNullOrEqual($query, 's.owner_instance_id', $user->instance),
+						$query->expr()->eq('s.owner_instance_id', $query->createNamedParameter($this->instanceMapper->getInstanceId($user->instance), IQueryBuilder::PARAM_INT)),
 					),
 					$query->expr()->andX(
 						$query->expr()->eq('r.initiator_user_id', $query->createNamedParameter($user->userId)),
-						$this->isNullOrEqual($query, 'r.initiator_instance_id', $user->instance),
+						$query->expr()->eq('r.initiator_instance_id', $query->createNamedParameter($this->instanceMapper->getInstanceId($user->instance), IQueryBuilder::PARAM_INT)),
 					),
 				)
 			)
@@ -1398,13 +1399,7 @@ final readonly class SharingBackend implements ISharingBackend {
 				->from('sharing_share_recipients', 'r2')
 				->where($query->expr()->eq('share_id', $query->createNamedParameter($notInShare)))
 				->andWhere($query->expr()->eq('r2.recipient_class_id', 'r.recipient_class_id'))
-				->andWhere($query->expr()->orX(
-					$query->expr()->eq('r2.recipient_instance_id', 'r.recipient_instance_id'),
-					$query->expr()->andX(
-						$query->expr()->isNull('r2.recipient_instance_id'),
-						$query->expr()->isNull('r.recipient_instance_id'),
-					)
-				))
+				->andWhere($query->expr()->eq('r2.recipient_instance_id', 'r.recipient_instance_id'))
 				->andWhere($query->expr()->eq('r2.recipient_value', 'r.recipient_value'));
 
 			$query = $query->having($query->expr()->notExists($subQuery));
@@ -1419,7 +1414,7 @@ final readonly class SharingBackend implements ISharingBackend {
 		$rows = $query->executeQuery()->fetchAll();
 
 		return array_values(array_filter(array_map(function (array $row): ?ShareRecipient {
-			/** @var array{recipient_class_id: int|string, recipient_value: non-empty-string, recipient_instance_id: int|string|null, initiator_user_id: non-empty-string, initiator_instance_id: int|string|null} $row */
+			/** @var array{recipient_class_id: int|string, recipient_value: non-empty-string, recipient_instance_id: int|string, initiator_user_id: non-empty-string, initiator_instance_id: int|string} $row */
 			$class = $this->classMapper->getClassName((int)$row['recipient_class_id']);
 			if (!isset($this->registry->getRecipientTypes()[$class])) {
 				return null;
@@ -1439,7 +1434,7 @@ final readonly class SharingBackend implements ISharingBackend {
 		}, $rows)));
 	}
 
-	private static function parseTimestamp(string $timestampMs): \DateTimeImmutable {
+	public static function parseTimestamp(string $timestampMs): \DateTimeImmutable {
 		if (method_exists(\DateTimeImmutable::class, 'createFromTimestamp')) {
 			// with php 8.3 the method doesn't exist and psalm doesn't know the return type
 			/** @psalm-suppress MixedReturnStatement */
@@ -1458,12 +1453,6 @@ final readonly class SharingBackend implements ISharingBackend {
 		if (!$this->connection->inTransaction()) {
 			throw new RuntimeException('The SharingBackend can only be used inside a transaction.');
 		}
-	}
-
-	private function isNullOrEqual(IQueryBuilder $query, string $field, null|int|string $value): string {
-		return ($value === null)
-			? $query->expr()->isNull($field)
-			: $query->expr()->eq($field, $query->createNamedParameter($value), is_int($value) ? IQueryBuilder::PARAM_INT : IQueryBuilder::PARAM_STR);
 	}
 
 	#[\Override]

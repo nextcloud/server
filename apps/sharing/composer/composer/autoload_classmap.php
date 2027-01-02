@@ -27,6 +27,7 @@ return array(
     'OCA\\Sharing\\Command\\UpdateShareUserStatus' => $baseDir . '/../lib/Command/UpdateShareUserStatus.php',
     'OCA\\Sharing\\Controller\\ApiV1Controller' => $baseDir . '/../lib/Controller/ApiV1Controller.php',
     'OCA\\Sharing\\Middleware\\ShareApiEnabledMiddleware' => $baseDir . '/../lib/Middleware/ShareApiEnabledMiddleware.php',
+    'OCA\\Sharing\\Migration\\EnsureLocalInstanceMapping' => $baseDir . '/../lib/Migration/EnsureLocalInstanceMapping.php',
     'OCA\\Sharing\\Migration\\Version1000Date20250929161325' => $baseDir . '/../lib/Migration/Version1000Date20250929161325.php',
     'OCA\\Sharing\\Migration\\Version1000Date20260731171922' => $baseDir . '/../lib/Migration/Version1000Date20260731171922.php',
     'OCA\\Sharing\\Migration\\Version1000Date20260826073021' => $baseDir . '/../lib/Migration/Version1000Date20260826073021.php',
@@ -34,5 +35,7 @@ return array(
     'OCA\\Sharing\\Migration\\Version1000Date20260826122228' => $baseDir . '/../lib/Migration/Version1000Date20260826122228.php',
     'OCA\\Sharing\\Migration\\Version2000Date20261013142538' => $baseDir . '/../lib/Migration/Version2000Date20261013142538.php',
     'OCA\\Sharing\\Migration\\Version2000Date20261014182648' => $baseDir . '/../lib/Migration/Version2000Date20261014182648.php',
-    'OCA\\Sharing\\ResponseDefinitions' => $baseDir . '/../lib/ResponseDefinitions.php',
+    'OCA\\Sharing\\Migration\\Version2000Date20261101154320' => $baseDir . '/../lib/Migration/Version2000Date20261101154320.php',
+	'OCA\\Sharing\\Migration\\Version2000Date20261230174742' => $baseDir . '/../lib/Migration/Version2000Date20261230174742.php',
+	'OCA\\Sharing\\ResponseDefinitions' => $baseDir . '/../lib/ResponseDefinitions.php',
 );
