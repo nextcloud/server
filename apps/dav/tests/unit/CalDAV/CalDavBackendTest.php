@@ -289,9 +289,10 @@ END:VCALENDAR
 EOD;
 
 		$this->backend->createCalendarObject(
-			['id' => $calendarId, 'federated' => true],
+			$calendarId,
 			$uri,
-			$calData
+			$calData,
+			CalDavBackend::CALENDAR_TYPE_FEDERATED
 		);
 
 		$this->dispatcher->expects(self::never())
