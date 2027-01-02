@@ -65,7 +65,7 @@ class Group_Proxy extends Proxy implements GroupInterface, IGroupLDAP, IGetDispl
 	}
 
 	/**
-	 * Asks the backend connected to the server that supposely takes care of the gid from the request.
+	 * Asks the backend connected to the server that supposedly takes care of the gid from the request.
 	 *
 	 * @param string $id the gid connected to the request
 	 * @param string $method the method of the group backend that shall be called

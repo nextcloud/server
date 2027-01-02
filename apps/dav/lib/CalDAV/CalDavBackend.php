@@ -3527,7 +3527,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 							}
 						}
 					}
-					// RRULE can be infinate or limited by a UNTIL or COUNT
+					// RRULE can be infinite or limited by a UNTIL or COUNT
 					if ($component->RRULE) {
 						try {
 							$rule = new EventReaderRRule($component->RRULE->getValue(), $startDate);

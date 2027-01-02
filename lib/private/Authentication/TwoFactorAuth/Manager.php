@@ -101,7 +101,7 @@ class Manager {
 	}
 
 	/**
-	 * Check if the persistant mapping of enabled/disabled state of each available
+	 * Check if the persistent mapping of enabled/disabled state of each available
 	 * provider is missing an entry and add it to the registry in that case.
 	 *
 	 * @todo remove in Nextcloud 17 as by then all providers should have been updated

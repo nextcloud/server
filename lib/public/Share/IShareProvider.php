@@ -65,7 +65,7 @@ interface IShareProvider {
 	public function deleteFromSelf(\OCP\Share\IShare $share, $recipient);
 
 	/**
-	 * Restore a share for a given recipient. The implementation could be provider independant.
+	 * Restore a share for a given recipient. The implementation could be provider independent.
 	 *
 	 * @param IShare $share
 	 * @param string $recipient

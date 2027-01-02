@@ -67,7 +67,7 @@ class CapabilitiesManagerTest extends TestCase {
 	}
 
 	/**
-	 * Test that we need something that implents ICapability
+	 * Test that we need something that implements ICapability
 	 */
 	public function testNoICapability(): void {
 		$this->expectException(\InvalidArgumentException::class);
