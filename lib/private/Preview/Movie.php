@@ -24,6 +24,9 @@ class Movie extends ProviderV2 {
 	/** ffprobe arguments (without the input) that print the color transfer of the first video stream */
 	public const HDR_PROBE_ARGS = ['-select_streams', 'v:0', '-show_entries', 'stream=color_transfer', '-of', 'default=noprint_wrappers=1:nokey=1'];
 
+	/** ffprobe arguments (without the input) that print the codec type of the first video stream, if any */
+	public const VIDEO_PROBE_ARGS = ['-select_streams', 'v:0', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0'];
+
 	/**
 	 * Tonemaps HDR to SDR. Forces color space (min) to '2020_ncl' and color primaries
 	 * (pin) to '2020' because some videos tag these improperly or are completely missing,
@@ -132,6 +135,18 @@ class Movie extends ProviderV2 {
 					return null;
 				}
 
+				if (!$this->hasVideoStream($absPath)) {
+					// Containers such as .3gp/.mp4 can hold only audio streams.
+					// There is no still to grab, so skip ffmpeg instead of
+					// logging an error on every preview request.
+					Server::get(LoggerInterface::class)->debug(
+						'Movie preview skipped, file has no video stream: ' . $file->getPath(),
+						['app' => 'core']
+					);
+					$this->cleanTmpFiles();
+					return null;
+				}
+
 				// Attempt still image grabs from selected timestamps
 				foreach ($timeAttempts as $timeStamp) {
 					$result = $this->generateThumbNail($maxX, $maxY, $absPath, $timeStamp);
@@ -161,6 +176,13 @@ class Movie extends ProviderV2 {
 				}
 			}
 		} else {
+			if (!$this->hasVideoStream($connectDirect)) {
+				Server::get(LoggerInterface::class)->debug(
+					'Movie preview skipped, file has no video stream: ' . $file->getPath(),
+					['app' => 'core']
+				);
+				return null;
+			}
 			// HTTP/HTTPS direct connect is available so pass the URL directly to ffmpeg
 			foreach ($timeAttempts as $timeStamp) {
 				$result = $this->generateThumbNail($maxX, $maxY, $connectDirect, $timeStamp);
@@ -294,9 +316,34 @@ class Movie extends ProviderV2 {
 		return $absPath;
 	}
 
-	private function useHdr(string $absPath): bool {
+	private function ffprobeBinary(): string {
 		// load ffprobe path from configuration, otherwise generate binary path using ffmpeg binary path
-		$ffprobe_binary = $this->config->getSystemValue('preview_ffprobe_path', null) ?? (pathinfo($this->binary, PATHINFO_DIRNAME) . '/ffprobe');
+		return $this->config->getSystemValue('preview_ffprobe_path', null) ?? (pathinfo($this->binary, PATHINFO_DIRNAME) . '/ffprobe');
+	}
+
+	private function hasVideoStream(string $absPath): bool {
+		$proc = proc_open([$this->ffprobeBinary(), ...self::VIDEO_PROBE_ARGS, $absPath], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+		if ($proc === false) {
+			return true;
+		}
+		// Read stderr before stdout, like useHdr(), to avoid a pipe deadlock.
+		stream_get_contents($pipes[2]);
+		$stdout = stream_get_contents($pipes[1]);
+		$returnCode = proc_close($proc);
+		return self::probeHasVideoStream($stdout === false ? '' : $stdout, $returnCode);
+	}
+
+	/**
+	 * Whether the output of ffprobe with VIDEO_PROBE_ARGS shows a video stream.
+	 * A failed probe does not block preview generation: ffmpeg then reports
+	 * the real error instead of the file being silently skipped.
+	 */
+	public static function probeHasVideoStream(string $ffprobeStdout, int $returnCode): bool {
+		return $returnCode !== 0 || trim($ffprobeStdout) !== '';
+	}
+
+	private function useHdr(string $absPath): bool {
+		$ffprobe_binary = $this->ffprobeBinary();
 		// run ffprobe on the video file to get value of "color_transfer"
 		$test_hdr_cmd = [$ffprobe_binary, ...self::HDR_PROBE_ARGS, $absPath];
 		$test_hdr_proc = proc_open($test_hdr_cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $test_hdr_pipes);

@@ -38,4 +38,14 @@ class MovieTest extends Provider {
 			$this->markTestSkipped('No Movie provider present');
 		}
 	}
+
+	public function testProbeHasVideoStream(): void {
+		$this->assertTrue(Movie::probeHasVideoStream("video\n", 0));
+		// Audio-only containers (e.g. .3gp/.mp4 without a video stream)
+		// probe successfully but print nothing.
+		$this->assertFalse(Movie::probeHasVideoStream('', 0));
+		$this->assertFalse(Movie::probeHasVideoStream("\n", 0));
+		// A failed probe must not silently skip preview generation.
+		$this->assertTrue(Movie::probeHasVideoStream('', 1));
+	}
 }
