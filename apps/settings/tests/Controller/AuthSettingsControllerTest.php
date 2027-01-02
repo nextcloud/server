@@ -30,6 +30,7 @@ use OCP\AppFramework\Http\Attribute\PasswordConfirmationRequired;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\Authentication\Events\AppPasswordCreatedEvent;
 use OCP\Authentication\Exceptions\WipeTokenException;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IConfig;
@@ -152,8 +153,7 @@ class AuthSettingsControllerTest extends TestCase {
 		$deviceToken->method('getId')->willReturn(7);
 		$deviceToken->method('getName')->willReturn($name);
 
-		$this->mockActivityManager();
-		$this->expectAuditEvent('auth.app_password.created', ['tokenId' => 7, 'tokenName' => $name, 'expires' => 'never'], 'App password with ID "%s" and name "%s" was created, expires: %s');
+		$this->expectCreatedEvents($deviceToken, ['tokenId' => 7, 'tokenName' => $name, 'expires' => 'never']);
 
 		$expected = [
 			'token' => $newToken,
@@ -186,8 +186,7 @@ class AuthSettingsControllerTest extends TestCase {
 		$this->tokenProvider->expects($cap === $expected ? $this->never() : $this->once())
 			->method('updateToken')
 			->with($deviceToken);
-		$this->mockActivityManager();
-		$this->expectAuditEvent('auth.app_password.created', ['tokenId' => 7, 'tokenName' => 'CI', 'expires' => date('c', $expected)], 'App password with ID "%s" and name "%s" was created, expires: %s');
+		$this->expectCreatedEvents($deviceToken, ['tokenId' => 7, 'tokenName' => 'CI', 'expires' => date('c', $expected)]);
 
 		$response = $this->controller->create('CI', expiresInDays: 30);
 
@@ -216,7 +215,6 @@ class AuthSettingsControllerTest extends TestCase {
 		$this->tokenProvider->method('generateToken')->willReturn($deviceToken);
 		$this->tokenProvider->expects($this->never())
 			->method('updateToken');
-		$this->mockActivityManager();
 
 		$this->assertSame(Http::STATUS_OK, $this->controller->create(qrcodeLogin: true, expiresInDays: 7)->getStatus());
 		$this->assertNull($deviceToken->getMaxExpires());
@@ -241,7 +239,6 @@ class AuthSettingsControllerTest extends TestCase {
 			->method('generateToken')
 			->with($this->anything(), $this->uid, 'User13', '123456', 'Nexus 4', IToken::PERMANENT_TOKEN, IToken::DO_NOT_REMEMBER, $expectedScope, null, TokenOrigin::AppPassword)
 			->willReturn($deviceToken);
-		$this->mockActivityManager();
 
 		$response = $this->controller->create('Nexus 4', false, $scopes);
 		$this->assertSame(Http::STATUS_OK, $response->getStatus());
@@ -1092,6 +1089,16 @@ class AuthSettingsControllerTest extends TestCase {
 			->with($this->callback(fn (CriticalActionPerformedEvent $event): bool => $event->getOperation() === $operation
 				&& $event->getParameters() === $parameters
 				&& $event->getLogMessage() === $message));
+	}
+
+	private function expectCreatedEvents(IToken $deviceToken, array $parameters): void {
+		$this->eventDispatcher->expects($this->exactly(2))
+			->method('dispatchTyped')
+			->with($this->callback(fn (AppPasswordCreatedEvent|CriticalActionPerformedEvent $event): bool => $event instanceof AppPasswordCreatedEvent
+				? $event->getToken() === $deviceToken
+				: $event->getOperation() === 'auth.app_password.created'
+					&& $event->getParameters() === $parameters
+					&& $event->getLogMessage() === 'App password with ID "%s" and name "%s" was created, expires: %s'));
 	}
 
 	private function mockActivityManager(?string $subject = null): void {

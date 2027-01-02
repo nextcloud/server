@@ -7,7 +7,6 @@
 
 namespace OC\Core\Controller;
 
-use OC\Authentication\Events\AppPasswordCreatedEvent;
 use OC\Authentication\Exceptions\PasswordlessTokenException;
 use OC\Authentication\Token\IProvider;
 use OC\Authentication\Token\TokenOrigin;
@@ -30,6 +29,7 @@ use OCP\AppFramework\Http\Response;
 use OCP\AppFramework\Http\StandaloneTemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\Authentication\Events\AppPasswordCreatedEvent;
 use OCP\Authentication\Exceptions\InvalidTokenException;
 use OCP\Authentication\Token\IToken;
 use OCP\Defaults;
@@ -314,6 +314,9 @@ class ClientFlowLoginController extends Controller {
 			IToken::DO_NOT_REMEMBER,
 			origin: $client ? TokenOrigin::OAuth2 : TokenOrigin::Client,
 		);
+		$this->eventDispatcher->dispatchTyped(
+			new AppPasswordCreatedEvent($generatedToken)
+		);
 
 		if ($client) {
 			$code = $this->random->generate(128, ISecureRandom::CHAR_UPPER . ISecureRandom::CHAR_LOWER . ISecureRandom::CHAR_DIGITS);
@@ -359,9 +362,6 @@ class ClientFlowLoginController extends Controller {
 			$this->tokenProvider->invalidateToken($sessionId);
 		}
 
-		$this->eventDispatcher->dispatchTyped(
-			new AppPasswordCreatedEvent($generatedToken)
-		);
 		$this->eventDispatcher->dispatchTyped(new CriticalActionPerformedEvent(
 			'App password with ID "%s" and name "%s" was created',
 			['tokenId' => $generatedToken->getId(), 'tokenName' => $generatedToken->getName()],

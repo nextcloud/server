@@ -9,7 +9,6 @@ declare(strict_types=1);
 
 namespace Tests\Core\Controller;
 
-use OC\Authentication\Events\AppPasswordCreatedEvent;
 use OC\Authentication\Exceptions\InvalidTokenException;
 use OC\Authentication\Exceptions\PasswordlessTokenException;
 use OC\Authentication\Token\IProvider;
@@ -27,6 +26,7 @@ use OCP\AppFramework\Http\Response;
 use OCP\AppFramework\Http\StandaloneTemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\Authentication\Events\AppPasswordCreatedEvent;
 use OCP\Defaults;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
@@ -62,6 +62,7 @@ class ClientFlowLoginControllerTest extends TestCase {
 	private IInitialState&MockObject $initialState;
 
 	private ClientFlowLoginController $clientFlowLoginController;
+	private bool $appPasswordCreatedDispatched = false;
 
 	#[\Override]
 	protected function setUp(): void {
@@ -418,6 +419,13 @@ class ClientFlowLoginControllerTest extends TestCase {
 			->willReturn('');
 
 		$this->expectAppPasswordCreatedEvents();
+		$this->tokenProvider
+			->expects($this->once())
+			->method('invalidateToken')
+			->with('SessionId')
+			->willReturnCallback(function (): void {
+				$this->assertTrue($this->appPasswordCreatedDispatched, 'Listeners need the session token that created the app password');
+			});
 
 		$expected = new RedirectResponse('nc://login/server:http://example.com&user:MyLoginName&password:MyGeneratedToken');
 		$this->assertEquals($expected, $this->clientFlowLoginController->generateAppPassword('MyStateToken'));
@@ -850,6 +858,7 @@ class ClientFlowLoginControllerTest extends TestCase {
 			->willReturnCallback(function (Event $event) use (&$calls): void {
 				if (++$calls === 1) {
 					$this->assertInstanceOf(AppPasswordCreatedEvent::class, $event);
+					$this->appPasswordCreatedDispatched = true;
 					return;
 				}
 				$this->assertInstanceOf(CriticalActionPerformedEvent::class, $event);
