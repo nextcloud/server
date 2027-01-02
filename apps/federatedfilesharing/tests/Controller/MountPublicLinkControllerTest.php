@@ -28,6 +28,8 @@ use OCP\ISession;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
 use OCP\IUserSession;
+use OCP\Share\Events\ShareLinkAccessFailedEvent;
+use OCP\Share\Exceptions\ShareNotFound;
 use OCP\Share\IManager;
 use OCP\Share\IShare;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -45,6 +47,7 @@ class MountPublicLinkControllerTest extends \Test\TestCase {
 	private IL10N&MockObject $l10n;
 	private IUserSession&MockObject $userSession;
 	private IClientService&MockObject $clientService;
+	private IEventDispatcher&MockObject $eventDispatcher;
 	private IShare $share;
 	private ICloudIdManager $cloudIdManager;
 	private MountPublicLinkController $controller;
@@ -64,6 +67,7 @@ class MountPublicLinkControllerTest extends \Test\TestCase {
 		$this->l10n = $this->createMock(IL10N::class);
 		$this->userSession = $this->createMock(IUserSession::class);
 		$this->clientService = $this->createMock(IClientService::class);
+		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
 		$this->contactsManager = $this->createMock(IContactsManager::class);
 		$this->cloudIdManager = new CloudIdManager(
 			$this->createMock(ICacheFactory::class),
@@ -84,6 +88,7 @@ class MountPublicLinkControllerTest extends \Test\TestCase {
 			$this->clientService,
 			$this->cloudIdManager,
 			$this->createMock(LoggerInterface::class),
+			$this->eventDispatcher,
 		);
 	}
 
@@ -152,6 +157,41 @@ class MountPublicLinkControllerTest extends \Test\TestCase {
 			$this->assertTrue(isset($result->getData()['remoteUrl']));
 			$this->assertSame($expectedReturnData, $result->getData()['remoteUrl']);
 		}
+	}
+
+	public function testCreateFederatedShareUnknownToken(): void {
+		$this->federatedShareProvider->method('isOutgoingServer2serverShareEnabled')->willReturn(true);
+		$this->addressHandler->method('splitUserRemote')->willReturn(['user', 'server']);
+		$this->shareManager->method('getShareByToken')
+			->with('token')
+			->willThrowException(new ShareNotFound());
+		$this->eventDispatcher->expects($this->once())
+			->method('dispatchTyped')
+			->with(new ShareLinkAccessFailedEvent('token', null, ShareLinkAccessFailedEvent::REASON_NOT_FOUND));
+
+		$result = $this->controller->createFederatedShare('user@server', 'token');
+
+		$this->assertSame(Http::STATUS_BAD_REQUEST, $result->getStatus());
+	}
+
+	public function testCreateFederatedShareWrongPassword(): void {
+		$this->federatedShareProvider->method('isOutgoingServer2serverShareEnabled')->willReturn(true);
+		$this->addressHandler->method('splitUserRemote')->willReturn(['user', 'server']);
+		$this->share->setPassword('passwordHash');
+		$this->shareManager->method('getShareByToken')
+			->with('token')
+			->willReturn($this->share);
+		$this->shareManager->method('checkPassword')
+			->with($this->share, 'wrong')
+			->willReturn(false);
+		$this->eventDispatcher->expects($this->once())
+			->method('dispatchTyped')
+			->with(new ShareLinkAccessFailedEvent('token', $this->share, ShareLinkAccessFailedEvent::REASON_WRONG_PASSWORD));
+		$this->federatedShareProvider->expects($this->never())->method('create');
+
+		$result = $this->controller->createFederatedShare('user@server', 'token', 'wrong');
+
+		$this->assertSame(Http::STATUS_BAD_REQUEST, $result->getStatus());
 	}
 
 	public static function dataTestCreateFederatedShare(): array {

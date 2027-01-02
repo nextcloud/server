@@ -19,6 +19,7 @@ use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\Attribute\OpenAPI;
 use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\AppFramework\Http\JSONResponse;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Federation\ICloudIdManager;
 use OCP\HintException;
 use OCP\Http\Client\IClientService;
@@ -26,6 +27,8 @@ use OCP\IL10N;
 use OCP\IRequest;
 use OCP\ISession;
 use OCP\IUserSession;
+use OCP\Share\Events\ShareLinkAccessFailedEvent;
+use OCP\Share\Exceptions\ShareNotFound;
 use OCP\Share\IManager;
 use OCP\Share\IShare;
 use Psr\Log\LoggerInterface;
@@ -53,6 +56,7 @@ class MountPublicLinkController extends Controller {
 		private IClientService $clientService,
 		private ICloudIdManager $cloudIdManager,
 		private LoggerInterface $logger,
+		private IEventDispatcher $eventDispatcher,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -84,6 +88,9 @@ class MountPublicLinkController extends Controller {
 			[, $server] = $this->addressHandler->splitUserRemote($shareWith);
 			$share = $this->shareManager->getShareByToken($token);
 		} catch (HintException $e) {
+			if ($e instanceof ShareNotFound) {
+				$this->eventDispatcher->dispatchTyped(new ShareLinkAccessFailedEvent($token, null, ShareLinkAccessFailedEvent::REASON_NOT_FOUND));
+			}
 			$response = new JSONResponse(['message' => $e->getHint()], Http::STATUS_BAD_REQUEST);
 			$response->throttle();
 			return $response;
@@ -94,6 +101,7 @@ class MountPublicLinkController extends Controller {
 			|| $this->shareManager->checkPassword($share, $password);
 
 		if ($share->isPasswordProtected() && !$authenticated) {
+			$this->eventDispatcher->dispatchTyped(new ShareLinkAccessFailedEvent($token, $share, ShareLinkAccessFailedEvent::REASON_WRONG_PASSWORD));
 			$response = new JSONResponse(
 				['message' => 'No permission to access the share'],
 				Http::STATUS_BAD_REQUEST

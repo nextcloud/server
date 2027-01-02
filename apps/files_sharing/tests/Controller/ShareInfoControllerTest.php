@@ -11,9 +11,11 @@ use OCA\Files_Sharing\Controller\ShareInfoController;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\Constants;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\IRequest;
+use OCP\Share\Events\ShareLinkAccessFailedEvent;
 use OCP\Share\Exceptions\ShareNotFound;
 use OCP\Share\IManager as ShareManager;
 use OCP\Share\IShare;
@@ -24,16 +26,19 @@ class ShareInfoControllerTest extends TestCase {
 
 	protected ShareInfoController $controller;
 	protected ShareManager&MockObject $shareManager;
+	protected IEventDispatcher&MockObject $eventDispatcher;
 
 	protected function setUp(): void {
 		parent::setUp();
 
 		$this->shareManager = $this->createMock(ShareManager::class);
+		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
 
 		$this->controller = new ShareInfoController(
 			'files_sharing',
 			$this->createMock(IRequest::class),
-			$this->shareManager
+			$this->shareManager,
+			$this->eventDispatcher,
 		);
 	}
 
@@ -41,6 +46,9 @@ class ShareInfoControllerTest extends TestCase {
 		$this->shareManager->method('getShareByToken')
 			->with('token')
 			->willThrowException(new ShareNotFound());
+		$this->eventDispatcher->expects($this->once())
+			->method('dispatchTyped')
+			->with(new ShareLinkAccessFailedEvent('token', null, ShareLinkAccessFailedEvent::REASON_NOT_FOUND));
 
 		$expected = new JSONResponse([], Http::STATUS_NOT_FOUND);
 		$expected->throttle(['token' => 'token']);
@@ -59,6 +67,9 @@ class ShareInfoControllerTest extends TestCase {
 		$this->shareManager->method('checkPassword')
 			->with($share, 'pass')
 			->willReturn(false);
+		$this->eventDispatcher->expects($this->once())
+			->method('dispatchTyped')
+			->with(new ShareLinkAccessFailedEvent('token', $share, ShareLinkAccessFailedEvent::REASON_WRONG_PASSWORD));
 
 		$expected = new JSONResponse([], Http::STATUS_FORBIDDEN);
 		$expected->throttle(['token' => 'token']);
@@ -79,6 +90,7 @@ class ShareInfoControllerTest extends TestCase {
 		$this->shareManager->method('checkPassword')
 			->with($share, 'pass')
 			->willReturn(true);
+		$this->eventDispatcher->expects($this->never())->method('dispatchTyped');
 
 		$expected = new JSONResponse([], Http::STATUS_FORBIDDEN);
 		$expected->throttle(['token' => 'token']);
