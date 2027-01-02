@@ -299,7 +299,7 @@
     "The required %s config variable is not configured in the config.php file." : "必要的 %s 組態設定變數，未在 config.php 檔案中設定。",
     "Please ask your server administrator to check the Nextcloud configuration." : "請聯絡您的伺服器管理員檢查 Nextcloud 組態設定。",
     "Your data directory is readable by other people." : "您的 data 目錄可被其他使用者讀取。",
-    "Please change the permissions to 0770 so that the directory cannot be listed by other people." : "請將該目錄權限設定為 0770 ，以免其他使用者讀取目錄列表",
+    "Please change the permissions to 0770 so that the directory cannot be listed by other people." : "請將該目錄權限設定為 0770，以免其他使用者讀取目錄清單",
     "Your data directory must be an absolute path." : "您的 data 目錄必須是絕對路徑。",
     "Check the value of \"datadirectory\" in your configuration." : "請檢查您組態設定檔中「datadirectory」的值。",
     "Your data directory is invalid." : "您的 data 目錄無效。",

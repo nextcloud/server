@@ -336,6 +336,7 @@ OC.L10N.register(
     "A file or folder with that name already exists in this folder" : "Ja existeix un fitxer o carpeta amb aquest nom en aquesta carpeta",
     "The files are locked" : "Els fitxers estan blocats",
     "The file does not exist anymore" : "El fitxer ja no existeix",
+    "The operation timed out but may still complete on the server. Check the destination folder later." : "S’ha exhaurit el temps d’espera, però és possible que l’operació es completi al servidor. Comproveu la carpeta de destinació més tard.",
     "Moving \"{source}\" to \"{destination}\" …" : "S'està desplaçant «{source}» a «{destination}»…",
     "_Moving %n file to \"{destination}\" …_::_Moving %n files to \"{destination}\" …_" : ["S'està desplaçant %n fitxer a «{destination}»…","S'estan desplaçant %n fitxers a «{destination}»…"],
     "Copying \"{source}\" to \"{destination}\" …" : "S'està copiant «{source}» a «{destination}»…",

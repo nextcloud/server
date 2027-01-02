@@ -529,7 +529,7 @@ OC.L10N.register(
     "Failed to add the item to the project" : "新增項目至專案時失敗",
     "Connect items to a project to make them easier to find" : "將項目連結到專案以便尋找",
     "Type to search for existing projects" : "搜尋現有專案",
-    "Clipboard not available, please copy manually" : "剪貼板不可用，請人手複製",
+    "Clipboard not available, please copy manually" : "剪貼簿不可用，請人手複製",
     "Personal" : "個人",
     "Accounts" : "帳戶",
     "Admin" : "管理",
