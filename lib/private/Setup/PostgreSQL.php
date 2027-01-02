@@ -55,6 +55,7 @@ class PostgreSQL extends AbstractDatabase {
 			$connection = $this->connect([
 				'dbname' => 'postgres'
 			]);
+			$adminCredentials = null;
 			if ($this->tryCreateDbUser) {
 				//check for roles creation rights in postgresql
 				$builder = $connection->getQueryBuilder();
@@ -73,8 +74,11 @@ class PostgreSQL extends AbstractDatabase {
 				}
 
 				if ($canCreateRoles) {
-					$connectionMainDatabase = $this->connect();
-					//use the admin login data for the new database user
+					// keep the admin login data, it is needed again once the database is created
+					$adminCredentials = [
+						'user' => $this->dbUser,
+						'password' => $this->dbPassword,
+					];
 
 					//add prefix to the postgresql user name to prevent collisions
 					$this->dbUser = 'oc_admin';
@@ -97,7 +101,7 @@ class PostgreSQL extends AbstractDatabase {
 			$connection->close();
 
 			if ($this->tryCreateDbUser) {
-				if ($canCreateRoles) {
+				if ($adminCredentials !== null) {
 					// Go to the main database and grant create on the public schema
 					// The code below is implemented to make installing possible with PostgreSQL version 15:
 					// https://www.postgresql.org/docs/release/15.0/
@@ -105,6 +109,7 @@ class PostgreSQL extends AbstractDatabase {
 					// Therefore we assume that the database is only used by one user/service which is Nextcloud
 					// Additional services should get installed in a separate database in order to stay secure
 					// Also see https://www.postgresql.org/docs/15/ddl-schemas.html#DDL-SCHEMAS-PATTERNS
+					$connectionMainDatabase = $this->connect($adminCredentials);
 					$connectionMainDatabase->executeQuery('GRANT CREATE ON SCHEMA public TO "' . addslashes($this->dbUser) . '"');
 					$connectionMainDatabase->close();
 				}
