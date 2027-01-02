@@ -41,6 +41,7 @@ use OCP\Lock\LockedException;
 use OCP\Server;
 use OCP\Util;
 use PHPUnit\Framework\MockObject\MockObject;
+use Sabre\DAV\Exception\BadRequest;
 use Sabre\DAV\Exception\ServiceUnavailable;
 use Test\HookHelper;
 use Test\TestCase;
@@ -342,6 +343,49 @@ class FileTest extends TestCase {
 	 */
 	public function testPutSingleFile(): void {
 		$this->assertNotEmpty($this->doPut('/foo.txt'));
+	}
+
+	public function testPutSingleFileNormalizesChecksumAlgorithm(): void {
+		$request = new Request([
+			'server' => [
+				'HTTP_OC_CHECKSUM' => 'sha1:f48dd853820860816c75d54d0f584dc863327a7c',
+			],
+		], $this->requestId, $this->config, null);
+
+		$this->doPut('/foo.txt', null, $request);
+
+		$info = Filesystem::getView()->getFileInfo('/foo.txt');
+		$this->assertSame('SHA1:f48dd853820860816c75d54d0f584dc863327a7c', $info->getChecksum());
+	}
+
+	public function testPutSingleFileNormalizesMultipleChecksums(): void {
+		$request = new Request([
+			'server' => [
+				'HTTP_OC_CHECKSUM' => 'md5:eb733a00c0c9d336e65691a37ab54293 sha1:f48dd853820860816c75d54d0f584dc863327a7c',
+			],
+		], $this->requestId, $this->config, null);
+
+		$this->doPut('/foo.txt', null, $request);
+
+		$info = Filesystem::getView()->getFileInfo('/foo.txt');
+		$this->assertSame('MD5:eb733a00c0c9d336e65691a37ab54293 SHA1:f48dd853820860816c75d54d0f584dc863327a7c', $info->getChecksum());
+	}
+
+	public function testPutSingleFileRejectsUnknownChecksumAlgorithm(): void {
+		$request = new Request([
+			'server' => [
+				'HTTP_OC_CHECKSUM' => 'notahash:eb733a00c0c9d336e65691a37ab54293',
+			],
+		], $this->requestId, $this->config, null);
+
+		try {
+			$this->doPut('/foo.txt', null, $request);
+			$this->fail('Expected BadRequest exception');
+		} catch (BadRequest $e) {
+			$this->assertSame('Unsupported checksum algorithm "notahash"', $e->getMessage());
+		}
+
+		$this->assertFalse(Filesystem::getView()->file_exists('/foo.txt'));
 	}
 
 	public static function legalMtimeProvider(): array {

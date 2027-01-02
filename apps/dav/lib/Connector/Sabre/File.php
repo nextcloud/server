@@ -125,6 +125,12 @@ class File extends Node implements IFile {
 		// verify path of the target
 		$this->verifyPath();
 
+		$checksumHeader = $this->request->getHeader('oc-checksum');
+		$checksum = null;
+		if (trim($checksumHeader) !== '') {
+			$checksum = Checksum::normalizeHeader($checksumHeader);
+		}
+
 		[$partStorage] = $this->fileView->resolvePath($this->path);
 		if ($partStorage === null) {
 			throw new ServiceUnavailable($this->l10n->t('Failed to get storage for file'));
@@ -349,7 +355,7 @@ class File extends Node implements IFile {
 				}
 			}
 
-			$this->finalizeUpload($storage, $internalPath, $exists, $view);
+			$this->finalizeUpload($storage, $internalPath, $exists, $view, $checksum);
 		} catch (StorageNotAvailableException $e) {
 			throw new StorageNotAvailable($this->l10n->t('Failed to check file size: %1$s', [$e->getMessage()]), $e);
 		}
@@ -357,7 +363,7 @@ class File extends Node implements IFile {
 		return '"' . $this->info->getEtag() . '"';
 	}
 
-	private function finalizeUpload(IStorage $storage, string $internalPath, bool $exists, ?View $view): void {
+	private function finalizeUpload(IStorage $storage, string $internalPath, bool $exists, ?View $view, ?string $checksum): void {
 		// Since we skipped the view for the final publish step, finalize the file
 		// state explicitly here: update cache/bookkeeping, persist metadata, then
 		// downgrade to a shared lock before emitting post-write hooks so listeners
@@ -386,9 +392,8 @@ class File extends Node implements IFile {
 		}
 
 		// Persist checksum before post hooks so observers see fully finalized metadata.
-		$checksumHeader = $this->request->getHeader('oc-checksum');
-		if ($checksumHeader) {
-			$fileInfoUpdate['checksum'] = trim($checksumHeader);
+		if ($checksum !== null) {
+			$fileInfoUpdate['checksum'] = $checksum;
 		} elseif ($this->getChecksum() !== null && $this->getChecksum() !== '') {
 			$fileInfoUpdate['checksum'] = '';
 		}

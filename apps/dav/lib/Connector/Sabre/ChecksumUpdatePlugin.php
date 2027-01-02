@@ -60,9 +60,7 @@ class ChecksumUpdatePlugin extends ServerPlugin {
 			return;
 		}
 
-		if (!in_array($type, hash_algos(), true)) {
-			throw new BadRequest('Unsupported hash algorithm "' . $type . '"');
-		}
+		$canonicalType = Checksum::normalizeAlgorithm($type);
 
 		// Recalculating reads the whole file content and persists the result,
 		// so it requires both read and write access to the node.
@@ -77,7 +75,7 @@ class ChecksumUpdatePlugin extends ServerPlugin {
 				throw new Exception('Could not calculate the ' . $type . ' checksum of "' . $path . '"');
 			}
 
-			$checksum = strtoupper($type) . ':' . $hash;
+			$checksum = $canonicalType . ':' . $hash;
 			$node->setChecksum($checksum);
 
 			$response->addHeader('OC-Checksum', $checksum);

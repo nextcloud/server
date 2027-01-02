@@ -11,6 +11,7 @@ namespace OCA\DAV\Tests\unit\Files;
 use OCA\DAV\BulkUpload\MultipartRequestParser;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
+use Sabre\DAV\Exception\BadRequest;
 use Sabre\HTTP\RequestInterface;
 use Test\TestCase;
 
@@ -109,7 +110,7 @@ class MultipartRequestParserTest extends TestCase {
 		[$headers, $content] = $multipartParser->parseNextPart();
 
 		$this->assertSame((int)$headers['content-length'], 7, 'Content-Length header should be the same as provided.');
-		$this->assertSame($headers['oc-checksum'], 'md5:4f2377b4d911f7ec46325fe603c3af03', 'OC-Checksum header should be the same as provided.');
+		$this->assertSame($headers['oc-checksum'], 'MD5:4f2377b4d911f7ec46325fe603c3af03', 'OC-Checksum header should use the canonical algorithm name.');
 		$this->assertSame($headers['x-file-path'], '/coucou.txt', 'X-File-Path header should be the same as provided.');
 
 		$this->assertSame($content, "Coucou\n", 'Content should be the same');
@@ -149,7 +150,7 @@ class MultipartRequestParserTest extends TestCase {
 			$bodyObject
 		);
 
-		$this->expectExceptionMessage('Computed md5 hash is incorrect (4f2377b4d911f7ec46325fe603c3af03).');
+		$this->expectExceptionMessage('Computed MD5 hash is incorrect (4f2377b4d911f7ec46325fe603c3af03).');
 		$multipartParser->parseNextPart();
 	}
 
@@ -165,6 +166,49 @@ class MultipartRequestParserTest extends TestCase {
 		);
 
 		$this->expectExceptionMessage('Computed md5 hash is incorrect (4f2377b4d911f7ec46325fe603c3af03).');
+		$multipartParser->parseNextPart();
+	}
+
+	/**
+	 * Test with a lowercase sha1 checksum header.
+	 */
+	public function testValidRequestWithLowercaseSha1Checksum(): void {
+		$bodyObject = self::getValidBodyObject();
+		$bodyObject['0']['headers']['OC-Checksum'] = 'sha1:13fce4cb2fee1b8b537e28efdeeb5d4e94172e06';
+		unset($bodyObject['0']['headers']['X-File-MD5']);
+		$multipartParser = $this->getMultipartParser($bodyObject);
+
+		[$headers, $content] = $multipartParser->parseNextPart();
+
+		$this->assertSame('SHA1:13fce4cb2fee1b8b537e28efdeeb5d4e94172e06', $headers['oc-checksum']);
+		$this->assertSame("Coucou\n", $content);
+	}
+
+	/**
+	 * Test with an unknown checksum algorithm.
+	 */
+	public function testUnknownHashAlgorithm(): void {
+		$bodyObject = self::getValidBodyObject();
+		$bodyObject['0']['headers']['OC-Checksum'] = 'notahash:4f2377b4d911f7ec46325fe603c3af03';
+		unset($bodyObject['0']['headers']['X-File-MD5']);
+		$multipartParser = $this->getMultipartParser($bodyObject);
+
+		$this->expectException(BadRequest::class);
+		$this->expectExceptionMessage('Unsupported checksum algorithm "notahash"');
+		$multipartParser->parseNextPart();
+	}
+
+	/**
+	 * Test with a malformed checksum header.
+	 */
+	public function testMalformedChecksumHeader(): void {
+		$bodyObject = self::getValidBodyObject();
+		$bodyObject['0']['headers']['OC-Checksum'] = 'md5';
+		unset($bodyObject['0']['headers']['X-File-MD5']);
+		$multipartParser = $this->getMultipartParser($bodyObject);
+
+		$this->expectException(BadRequest::class);
+		$this->expectExceptionMessage('Invalid checksum "md5"');
 		$multipartParser->parseNextPart();
 	}
 
@@ -207,7 +251,7 @@ class MultipartRequestParserTest extends TestCase {
 			$bodyObject
 		);
 
-		$this->expectExceptionMessage('Computed md5 hash is incorrect (41060d3ddfdf63e68fc2bf196f652ee9).');
+		$this->expectExceptionMessage('Computed MD5 hash is incorrect (41060d3ddfdf63e68fc2bf196f652ee9).');
 		$multipartParser->parseNextPart();
 	}
 
@@ -221,7 +265,7 @@ class MultipartRequestParserTest extends TestCase {
 			$bodyObject
 		);
 
-		$this->expectExceptionMessage('Computed md5 hash is incorrect (0161002bbee6a744f18741b8a914e413).');
+		$this->expectExceptionMessage('Computed MD5 hash is incorrect (0161002bbee6a744f18741b8a914e413).');
 		$multipartParser->parseNextPart();
 	}
 
