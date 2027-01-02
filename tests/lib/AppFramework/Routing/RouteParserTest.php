@@ -50,6 +50,26 @@ class RouteParserTest extends \Test\TestCase {
 		$this->assertSimpleRoute('/{folderId}/create', 'POST', 'FoldersController', 'create', app: 'core', route: $collection->get('core.folders.create'));
 	}
 
+	public function testParseRoutesWithRootForAllowedApp(): void {
+		$routes = ['routes' => [
+			['name' => 'instance#show', 'url' => '/api/v2/instance', 'verb' => 'GET', 'root' => ''],
+			['name' => 'timeline#index', 'url' => '/timeline', 'verb' => 'GET'],
+		]];
+
+		$collection = $this->parser->parseDefaultRoutes($routes, 'social');
+		$this->assertSimpleRoute('/api/v2/instance', 'GET', 'InstanceController', 'show', app: 'social', route: $collection->get('social.instance.show'));
+		$this->assertSimpleRoute('/apps/social/timeline', 'GET', 'TimelineController', 'index', app: 'social', route: $collection->get('social.timeline.index'));
+	}
+
+	public function testParseRoutesIgnoresRootForOtherApps(): void {
+		$routes = ['routes' => [
+			['name' => 'instance#show', 'url' => '/api/v2/instance', 'verb' => 'GET', 'root' => ''],
+		]];
+
+		$collection = $this->parser->parseDefaultRoutes($routes, 'app1');
+		$this->assertSimpleRoute('/apps/app1/api/v2/instance', 'GET', 'InstanceController', 'show', route: $collection->get('app1.instance.show'));
+	}
+
 	public function testParseRoutesWithResources(): void {
 		$routes = ['routes' => [
 			['name' => 'folders#open', 'url' => '/{folderId}/open', 'verb' => 'GET'],

@@ -26,6 +26,7 @@ class RouteParser {
 		'globalsiteselector',
 		'profile',
 		'settings',
+		'social',
 		'spreed',
 	];
 
