@@ -148,6 +148,17 @@ class FilesSearchProvider implements IFilteringProvider {
 	private function buildSearchQuery(ISearchQuery $query, IUser $user): SearchQuery {
 		$comparisons = [];
 		foreach ($query->getFilters() as $name => $filter) {
+			// The Files search matches on the file name only, so this filter changes nothing.
+			if ($name === 'title-only') {
+				continue;
+			}
+			// The file cache search ignores the value of `favorite`, so `false` must not be passed on.
+			if ($name === 'is-favorite') {
+				if ($filter->get() === true) {
+					$comparisons[] = new SearchComparison(ISearchComparison::COMPARE_EQUAL, 'favorite', true);
+				}
+				continue;
+			}
 			$comparisons[] = match ($name) {
 				'term' => new SearchComparison(ISearchComparison::COMPARE_LIKE, 'name', '%' . $filter->get() . '%'),
 				'since' => new SearchComparison(ISearchComparison::COMPARE_GREATER_THAN_EQUAL, 'mtime', $filter->get()->getTimestamp()),

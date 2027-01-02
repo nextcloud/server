@@ -9,9 +9,11 @@ declare(strict_types=1);
 
 namespace OCA\Files\Tests\Search;
 
+use OC\Search\Filter\BooleanFilter;
 use OC\Search\FilterCollection;
 use OC\Search\SearchQuery;
 use OCA\Files\Search\FilesSearchProvider;
+use OC\Files\Search\SearchQuery as FilesSearchQuery;
 use OCP\Files\File;
 use OCP\Files\IMimeTypeDetector;
 use OCP\Files\IRootFolder;
@@ -70,5 +72,57 @@ class FilesSearchProviderTest extends TestCase {
 			'path' => '/Docs/report.txt',
 			'lastModified' => '2025-10-30T23:16:39+00:00',
 		], $result['entries'][0]->jsonSerialize()['attributes']);
+	}
+
+	/**
+	 * Runs the search with the given filters and returns the comparisons it sent to the file search.
+	 *
+	 * @return array<int, array{0: string, 1: mixed}>
+	 */
+	private function searchComparisons(array $filters): array {
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('alice');
+
+		$captured = null;
+		$userFolder = $this->createMock(IUserFolder::class);
+		$userFolder->method('search')->willReturnCallback(function (FilesSearchQuery $query) use (&$captured): array {
+			$captured = $query;
+			return [];
+		});
+		$this->rootFolder->method('getUserFolder')->with('alice')->willReturn($userFolder);
+
+		$filterObjects = [];
+		foreach ($filters as $name => $value) {
+			$filterObjects[$name] = new BooleanFilter($value);
+		}
+
+		$this->provider->search($user, new SearchQuery(new FilterCollection(...$filterObjects)));
+
+		$this->assertInstanceOf(FilesSearchQuery::class, $captured);
+		$operator = $captured->getSearchOperation();
+
+		$result = [];
+		foreach ($operator->getArguments() as $comparison) {
+			$result[] = [$comparison->getField(), $comparison->getValue()];
+		}
+		return $result;
+	}
+
+	public function testSearchWithIsFavoriteAddsFavoriteComparison(): void {
+		$comparisons = $this->searchComparisons(['is-favorite' => '1']);
+
+		$this->assertSame([['favorite', true]], $comparisons);
+	}
+
+	public function testSearchWithIsFavoriteFalseSendsNoFavoriteComparison(): void {
+		$comparisons = $this->searchComparisons(['is-favorite' => '0']);
+
+		$this->assertSame([], $comparisons);
+	}
+
+	public function testSearchWithTitleOnlyIsANoOp(): void {
+		$comparisons = $this->searchComparisons(['title-only' => '1']);
+
+		$this->assertSame([], $comparisons);
 	}
 }
