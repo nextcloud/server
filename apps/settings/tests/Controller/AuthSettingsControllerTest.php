@@ -9,9 +9,7 @@
 namespace Test\Settings\Controller;
 
 use OC\AppFramework\Http;
-use OC\Authentication\Exceptions\ExpiredTokenException;
 use OC\Authentication\Exceptions\InvalidTokenException;
-use OC\Authentication\Exceptions\TokenMaxLifetimeExpiredException;
 use OC\Authentication\Token\GrantableApps;
 use OC\Authentication\Token\IProvider;
 use OC\Authentication\Token\IToken;
@@ -30,7 +28,6 @@ use OCP\AppFramework\Http\Attribute\PasswordConfirmationRequired;
 use OCP\AppFramework\Http\JSONResponse;
 use OCP\AppFramework\Services\IAppConfig;
 use OCP\AppFramework\Utility\ITimeFactory;
-use OCP\Authentication\Exceptions\WipeTokenException;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IConfig;
 use OCP\IL10N;
@@ -346,16 +343,8 @@ class AuthSettingsControllerTest extends TestCase {
 		$tokenId = 124;
 		$token = $this->createMock(PublicKeyToken::class);
 
-		$this->mockGetTokenById($tokenId, $token);
-		$this->mockActivityManager();
-
-		$token->expects($this->once())
-			->method('getId')
-			->willReturn($tokenId);
-
-		$token->expects($this->once())
-			->method('getUID')
-			->willReturn('jane');
+		$this->mockLoginOfUser($tokenId, $token);
+		$this->mockActivityManager(Provider::APP_TOKEN_DELETED, $tokenId);
 
 		$this->tokenProvider->expects($this->once())
 			->method('invalidateTokenById')
@@ -366,41 +355,12 @@ class AuthSettingsControllerTest extends TestCase {
 		$this->assertEquals([], $this->controller->destroy($tokenId)->getData());
 	}
 
-	public function testDestroyExpired(): void {
-		$tokenId = 124;
-		$token = $this->createMock(PublicKeyToken::class);
-
-		$token->expects($this->once())
-			->method('getId')
-			->willReturn($tokenId);
-
-		$token->expects($this->once())
-			->method('getUID')
-			->willReturn($this->uid);
-
-		$this->tokenProvider->expects($this->once())
-			->method('getTokenById')
-			->with($this->equalTo($tokenId))
-			->willThrowException(new ExpiredTokenException($token));
-
-		$this->tokenProvider->expects($this->once())
-			->method('invalidateTokenById')
-			->with($this->uid, $tokenId);
-
-		$this->assertSame([], $this->controller->destroy($tokenId)->getData());
-	}
-
 	public function testDestroyWipePendingEmitsCancelledSubject(): void {
 		$tokenId = 125;
-		$token = $this->createMock(PublicKeyToken::class);
-
-		$token->method('getId')->willReturn($tokenId);
+		$token = $this->mockAuthToken(126, IToken::WIPE_TOKEN);
 		$token->method('getName')->willReturn('My phone');
 
-		$this->tokenProvider->expects($this->once())
-			->method('getTokenById')
-			->with($tokenId)
-			->willThrowException(new WipeTokenException($token));
+		$this->mockLoginOfUser($tokenId, $token);
 
 		// The token is still invalidated (the user opted into cancelling the wipe).
 		$this->tokenProvider->expects($this->once())
@@ -413,7 +373,7 @@ class AuthSettingsControllerTest extends TestCase {
 		$event->method('setType')->willReturnSelf();
 		$event->method('setAffectedUser')->willReturnSelf();
 		$event->method('setAuthor')->willReturnSelf();
-		$event->method('setObject')->willReturnSelf();
+		$event->method('setObject')->with('app_token', $tokenId)->willReturnSelf();
 		$event->expects($this->once())
 			->method('setSubject')
 			->with(\OCA\Settings\Activity\Provider::APP_TOKEN_DELETED_WIPE_CANCELLED, ['name' => 'My phone'])
@@ -429,25 +389,29 @@ class AuthSettingsControllerTest extends TestCase {
 
 	public function testDestroyOthersRevokesEveryTokenButTheCurrent(): void {
 		$currentToken = $this->mockAuthToken(10);
-		$otherToken = $this->mockAuthToken(11);
-		$appPassword = $this->mockAuthToken(12);
+		$otherToken = $this->mockAuthToken(21);
+		$appPassword = $this->mockAuthToken(22);
 
 		$this->session->method('getId')->willReturn('sessionid');
 		$this->tokenProvider->expects($this->once())
 			->method('getToken')
 			->with('sessionid')
 			->willReturn($currentToken);
+		$this->tokenProvider->method('getLoginId')
+			->with($currentToken)
+			->willReturn(10);
 		$this->tokenProvider->expects($this->once())
-			->method('getAllTokensByUser')
+			->method('getAllLoginsOfUser')
 			->with($this->uid)
-			->willReturn([$currentToken, $otherToken, $appPassword]);
+			->willReturn([10 => $currentToken, 11 => $otherToken, 12 => $appPassword]);
 
 		$revokedIds = [];
 		$this->tokenProvider->expects($this->exactly(2))
 			->method('invalidateTokenById')
-			->willReturnCallback(function (string $uid, int $id) use (&$revokedIds): void {
+			->willReturnCallback(function (string $uid, int $id) use (&$revokedIds): bool {
 				$this->assertSame($this->uid, $uid);
 				$revokedIds[] = $id;
+				return true;
 			});
 
 		$this->mockActivityManager();
@@ -470,12 +434,13 @@ class AuthSettingsControllerTest extends TestCase {
 
 	public function testDestroyOthersKeepsWipePendingTokens(): void {
 		$currentToken = $this->mockAuthToken(10);
-		$otherToken = $this->mockAuthToken(11);
+		$otherToken = $this->mockAuthToken(21);
 		$wipingToken = $this->mockAuthToken(12, IToken::WIPE_TOKEN);
 
 		$this->session->method('getId')->willReturn('sessionid');
 		$this->tokenProvider->method('getToken')->willReturn($currentToken);
-		$this->tokenProvider->method('getAllTokensByUser')->willReturn([$currentToken, $otherToken, $wipingToken]);
+		$this->tokenProvider->method('getLoginId')->willReturn(10);
+		$this->tokenProvider->method('getAllLoginsOfUser')->willReturn([10 => $currentToken, 11 => $otherToken, 12 => $wipingToken]);
 
 		$this->tokenProvider->expects($this->once())
 			->method('invalidateTokenById')
@@ -491,8 +456,9 @@ class AuthSettingsControllerTest extends TestCase {
 
 		$this->session->method('getId')->willReturn('sessionid');
 		$this->tokenProvider->method('getToken')->willReturn($currentToken);
-		$this->tokenProvider->method('getAllTokensByUser')
-			->willReturn([$currentToken, $this->mockAuthToken(11), $this->mockAuthToken(12)]);
+		$this->tokenProvider->method('getLoginId')->willReturn(10);
+		$this->tokenProvider->method('getAllLoginsOfUser')
+			->willReturn([10 => $currentToken, 11 => $this->mockAuthToken(11), 12 => $this->mockAuthToken(12)]);
 
 		$event = $this->createMock(IEvent::class);
 		$event->method('setApp')->willReturnSelf();
@@ -521,12 +487,35 @@ class AuthSettingsControllerTest extends TestCase {
 
 		$this->session->method('getId')->willReturn('sessionid');
 		$this->tokenProvider->method('getToken')->willReturn($currentToken);
-		$this->tokenProvider->method('getAllTokensByUser')->willReturn([$currentToken]);
+		$this->tokenProvider->method('getLoginId')->willReturn(10);
+		$this->tokenProvider->method('getAllLoginsOfUser')->willReturn([10 => $currentToken]);
 
 		$this->tokenProvider->expects($this->never())->method('invalidateTokenById');
 		$this->activityManager->expects($this->never())->method('publish');
 
 		$this->assertSame(['revoked' => []], $this->controller->destroyOthers()->getData());
+	}
+
+	public function testDestroyOthersKeepsOnlyTheSessionTokenOfThisSessionInItsLogin(): void {
+		$currentToken = $this->mockAuthToken(13, IToken::TEMPORARY_TOKEN);
+
+		$this->session->method('getId')->willReturn('sessionid');
+		$this->tokenProvider->method('getToken')->willReturn($currentToken);
+		$this->tokenProvider->method('getLoginId')->willReturn(10);
+		$this->tokenProvider->method('getAllLoginsOfUser')
+			->willReturn([10 => $currentToken, 11 => $this->mockAuthToken(11)]);
+
+		$this->tokenProvider->expects($this->once())
+			->method('invalidateTokenById')
+			->with($this->uid, 11);
+		// The other session tokens of this browser login
+		$this->tokenProvider->expects($this->once())
+			->method('invalidateOtherTokensOfLogin')
+			->with($currentToken);
+		$this->mockActivityManager();
+
+		// The entry of this session stays in the list
+		$this->assertSame(['revoked' => [11]], $this->controller->destroyOthers()->getData());
 	}
 
 	public function testDestroyOthersWithAppPassword(): void {
@@ -573,13 +562,11 @@ class AuthSettingsControllerTest extends TestCase {
 
 	public function testDestroyWrongUser(): void {
 		$tokenId = 124;
-		$token = $this->createMock(PublicKeyToken::class);
 
-		$this->mockGetTokenById($tokenId, $token);
-
-		$token->expects($this->once())
-			->method('getUID')
-			->willReturn('foobar');
+		// The login belongs to another user
+		$this->mockLoginOfUser($tokenId, null);
+		$this->tokenProvider->expects($this->never())
+			->method('invalidateTokenById');
 
 		$response = $this->controller->destroy($tokenId);
 		$this->assertSame([], $response->getData());
@@ -599,12 +586,8 @@ class AuthSettingsControllerTest extends TestCase {
 		$tokenId = 42;
 		$token = $this->createMock(PublicKeyToken::class);
 
-		$this->mockGetTokenById($tokenId, $token);
-		$this->mockActivityManager();
-
-		$token->expects($this->once())
-			->method('getUID')
-			->willReturn('jane');
+		$this->mockLoginOfUser($tokenId, $token);
+		$this->mockActivityManager(Provider::APP_TOKEN_RENAMED, $tokenId);
 
 		$token->expects($this->once())
 			->method('getName')
@@ -614,13 +597,10 @@ class AuthSettingsControllerTest extends TestCase {
 			->method('getScopeAsArray')
 			->willReturn([IToken::SCOPE_FILESYSTEM => true]);
 
-		$token->expects($this->once())
-			->method('setName')
-			->with($this->equalTo($expectedName));
-
+		// Renames every token of the login
 		$this->tokenProvider->expects($this->once())
-			->method('updateToken')
-			->with($this->equalTo($token));
+			->method('updateLogin')
+			->with($this->uid, $tokenId, $expectedName, null);
 
 		$this->assertSame(['scope' => [IToken::SCOPE_FILESYSTEM => true]], $this->controller->update($tokenId, [IToken::SCOPE_FILESYSTEM => true], $newName)->getData());
 	}
@@ -637,22 +617,14 @@ class AuthSettingsControllerTest extends TestCase {
 		$tokenId = 42;
 		$token = $this->createMock(PublicKeyToken::class);
 
-		$this->mockGetTokenById($tokenId, $token);
-
-		$token->expects($this->once())
-			->method('getUID')
-			->willReturn('jane');
+		$this->mockLoginOfUser($tokenId, $token);
 
 		$token->expects($this->once())
 			->method('getName')
 			->willReturn('App password');
 
-		$token->expects($this->never())
-			->method('setName');
-		$token->expects($this->never())
-			->method('setScope');
 		$this->tokenProvider->expects($this->never())
-			->method('updateToken');
+			->method('updateLogin');
 		$this->activityManager->expects($this->never())
 			->method('publish');
 
@@ -664,12 +636,8 @@ class AuthSettingsControllerTest extends TestCase {
 		$tokenId = 42;
 		$token = $this->createMock(PublicKeyToken::class);
 
-		$this->mockGetTokenById($tokenId, $token);
-		$this->mockActivityManager();
-
-		$token->expects($this->once())
-			->method('getUID')
-			->willReturn('jane');
+		$this->mockLoginOfUser($tokenId, $token);
+		$this->mockActivityManager(Provider::APP_TOKEN_FILESYSTEM_REVOKED, $tokenId);
 
 		$token->expects($this->once())
 			->method('getName')
@@ -679,15 +647,10 @@ class AuthSettingsControllerTest extends TestCase {
 			->method('getScopeAsArray')
 			->willReturn([IToken::SCOPE_FILESYSTEM => true]);
 
-		$token->expects($this->once())
-			->method('setScope')
-			->with($this->equalTo([IToken::SCOPE_FILESYSTEM => false]));
-
 		$this->tokenProvider->expects($this->once())
-			->method('updateToken')
-			->with($this->equalTo($token));
+			->method('updateLogin')
+			->with($this->uid, $tokenId, null, [IToken::SCOPE_FILESYSTEM => false]);
 
-		$token->method('getId')->willReturn($tokenId);
 		$this->expectAuditEvent(
 			'auth.app_password.scope_changed',
 			['tokenId' => $tokenId, 'filesystemAccess' => 'revoked'],
@@ -709,12 +672,8 @@ class AuthSettingsControllerTest extends TestCase {
 		$tokenId = 42;
 		$token = $this->createMock(PublicKeyToken::class);
 
-		$this->mockGetTokenById($tokenId, $token);
-		$this->mockActivityManager();
-
-		$token->expects($this->once())
-			->method('getUID')
-			->willReturn('jane');
+		$this->mockLoginOfUser($tokenId, $token);
+		$this->mockActivityManager($newFilesystem ? Provider::APP_TOKEN_FILESYSTEM_GRANTED : Provider::APP_TOKEN_FILESYSTEM_REVOKED, $tokenId);
 
 		$token->expects($this->once())
 			->method('getName')
@@ -724,15 +683,10 @@ class AuthSettingsControllerTest extends TestCase {
 			->method('getScopeAsArray')
 			->willReturn([IToken::SCOPE_FILESYSTEM => $filesystem]);
 
-		$token->expects($this->once())
-			->method('setScope')
-			->with($this->equalTo([IToken::SCOPE_FILESYSTEM => $newFilesystem]));
-
 		$this->tokenProvider->expects($this->once())
-			->method('updateToken')
-			->with($this->equalTo($token));
+			->method('updateLogin')
+			->with($this->uid, $tokenId, null, [IToken::SCOPE_FILESYSTEM => $newFilesystem]);
 
-		$token->method('getId')->willReturn($tokenId);
 		$this->expectAuditEvent(
 			'auth.app_password.scope_changed',
 			['tokenId' => $tokenId, 'filesystemAccess' => $newFilesystem ? 'granted' : 'revoked'],
@@ -754,11 +708,7 @@ class AuthSettingsControllerTest extends TestCase {
 		$tokenId = 42;
 		$token = $this->createMock(PublicKeyToken::class);
 
-		$this->mockGetTokenById($tokenId, $token);
-
-		$token->expects($this->once())
-			->method('getUID')
-			->willReturn('jane');
+		$this->mockLoginOfUser($tokenId, $token);
 
 		$token->expects($this->once())
 			->method('getName')
@@ -768,18 +718,11 @@ class AuthSettingsControllerTest extends TestCase {
 			->method('getScopeAsArray')
 			->willReturn([IToken::SCOPE_FILESYSTEM => true]);
 
-		$token->expects($this->never())
-			->method('setName');
-
-		$token->expects($this->never())
-			->method('setScope');
-
 		$this->eventDispatcher->expects($this->never())
 			->method('dispatchTyped');
 
-		$this->tokenProvider->expects($this->once())
-			->method('updateToken')
-			->with($this->equalTo($token));
+		$this->tokenProvider->expects($this->never())
+			->method('updateLogin');
 
 		$this->assertSame(['scope' => [IToken::SCOPE_FILESYSTEM => true]], $this->controller->update($tokenId, [IToken::SCOPE_FILESYSTEM => true], $newName)->getData());
 	}
@@ -798,22 +741,15 @@ class AuthSettingsControllerTest extends TestCase {
 		$tokenId = 42;
 		$token = $this->createMock(PublicKeyToken::class);
 
-		$this->mockGetTokenById($tokenId, $token);
-		$this->mockActivityManager();
+		$this->mockLoginOfUser($tokenId, $token);
+		$this->mockActivityManager(Provider::APP_TOKEN_RENAMED, $tokenId);
 
-		$token->method('getUID')->willReturn('jane');
 		$token->method('getName')->willReturn('App password');
 		$token->method('getScopeAsArray')->willReturn($stored);
 
-		$token->expects($this->never())
-			->method('setScope');
-		$token->expects($this->once())
-			->method('setName')
-			->with('Renamed');
-
 		$this->tokenProvider->expects($this->once())
-			->method('updateToken')
-			->with($token);
+			->method('updateLogin')
+			->with($this->uid, $tokenId, 'Renamed', null);
 
 		$this->assertSame(['scope' => $stored], $this->controller->update($tokenId, $scope, 'Renamed')->getData());
 	}
@@ -831,22 +767,15 @@ class AuthSettingsControllerTest extends TestCase {
 		$tokenId = 42;
 		$token = $this->createMock(PublicKeyToken::class);
 
-		$this->mockGetTokenById($tokenId, $token);
-		$this->mockActivityManager(Provider::APP_TOKEN_SCOPES_CHANGED);
+		$this->mockLoginOfUser($tokenId, $token);
+		$this->mockActivityManager(Provider::APP_TOKEN_SCOPES_CHANGED, $tokenId);
 
-		$token->method('getUID')->willReturn('jane');
 		$token->method('getName')->willReturn('App password');
 		$token->method('getScopeAsArray')->willReturn($stored);
 
-		$token->method('getId')->willReturn($tokenId);
-
-		$token->expects($this->once())
-			->method('setScope')
-			->with($expected);
-
 		$this->tokenProvider->expects($this->once())
-			->method('updateToken')
-			->with($token);
+			->method('updateLogin')
+			->with($this->uid, $tokenId, null, $expected);
 
 		$this->expectAuditEvent(
 			'auth.app_password.scope_changed',
@@ -861,18 +790,13 @@ class AuthSettingsControllerTest extends TestCase {
 		$tokenId = 42;
 		$token = $this->createMock(PublicKeyToken::class);
 
-		$this->mockGetTokenById($tokenId, $token);
+		$this->mockLoginOfUser($tokenId, $token);
 
-		$token->method('getUID')->willReturn('jane');
 		$token->method('getName')->willReturn('App password');
 		$token->method('getScopeAsArray')->willReturn([IToken::SCOPE_FILESYSTEM => true]);
 
-		$token->expects($this->never())
-			->method('setScope');
-		$token->expects($this->never())
-			->method('setName');
 		$this->tokenProvider->expects($this->never())
-			->method('updateToken');
+			->method('updateLogin');
 
 		$response = $this->controller->update($tokenId, [TokenScopes::KEY => [FilesTokenScopes::FILES_WRITE]], 'Renamed');
 		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
@@ -886,7 +810,7 @@ class AuthSettingsControllerTest extends TestCase {
 		$oldToken->method('getName')->willReturn('Thunderbird calendar');
 		$oldToken->method('getScopeAsArray')->willReturn($scope);
 		$oldToken->method('__call')->willReturnCallback(fn (string $method) => $method === 'getOrigin' ? TokenOrigin::AppPassword->value : null);
-		$this->mockGetTokenById(42, $oldToken);
+		$this->mockLoginOfUser(42, $oldToken);
 
 		$newToken = $this->mockAuthToken(43);
 		$newToken->method('getName')->willReturn('Thunderbird calendar');
@@ -899,7 +823,7 @@ class AuthSettingsControllerTest extends TestCase {
 			->method('invalidateTokenById')
 			->with($this->uid, 42);
 
-		$this->mockActivityManager(Provider::APP_TOKEN_REGENERATED);
+		$this->mockActivityManager(Provider::APP_TOKEN_REGENERATED, 43);
 		$this->expectAuditEvent('auth.app_password.regenerated', ['tokenId' => 42, 'newTokenId' => 43, 'expires' => 'never'], 'App password with ID "%s" was regenerated as ID "%s", expires: %s');
 
 		$response = $this->controller->regenerate(42);
@@ -910,38 +834,18 @@ class AuthSettingsControllerTest extends TestCase {
 		], $response->getData());
 	}
 
-	public function testRegenerateExpiredToken(): void {
-		$this->mockSessionForCreate();
-		$oldToken = $this->mockAuthToken(42);
-		$oldToken->method('getUID')->willReturn($this->uid);
-		$oldToken->method('getScopeAsArray')->willReturn([]);
-		$this->tokenProvider->method('getTokenById')
-			->willThrowException(new TokenMaxLifetimeExpiredException($oldToken));
-		$newToken = $this->mockAuthToken(43);
-		$newToken->method('jsonSerialize')->willReturn([]);
-		$this->tokenProvider->expects($this->once())
-			->method('generateToken')
-			->willReturn($newToken);
-		$this->tokenProvider->expects($this->once())
-			->method('invalidateTokenById')
-			->with($this->uid, 42);
-
-		$this->assertSame(Http::STATUS_OK, $this->controller->regenerate(42)->getStatus());
-	}
-
 	public static function dataRegenerateRefused(): array {
 		return [
-			'session token' => [IToken::TEMPORARY_TOKEN, 'jane', Http::STATUS_BAD_REQUEST],
-			'token of another user' => [IToken::PERMANENT_TOKEN, 'foobar', Http::STATUS_NOT_FOUND],
+			'session token' => [IToken::TEMPORARY_TOKEN, Http::STATUS_BAD_REQUEST],
+			'wipe-pending login' => [IToken::WIPE_TOKEN, Http::STATUS_NOT_FOUND],
+			'login of another user' => [null, Http::STATUS_NOT_FOUND],
 		];
 	}
 
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'dataRegenerateRefused')]
-	public function testRegenerateRefused(int $type, string $uid, int $status): void {
+	public function testRegenerateRefused(?int $type, int $status): void {
 		$this->mockSessionForCreate();
-		$token = $this->mockAuthToken(42, $type);
-		$token->method('getUID')->willReturn($uid);
-		$this->mockGetTokenById(42, $token);
+		$this->mockLoginOfUser(42, $type === null ? null : $this->mockAuthToken(42, $type));
 		$this->tokenProvider->expects($this->never())
 			->method('generateToken');
 		$this->tokenProvider->expects($this->never())
@@ -955,14 +859,14 @@ class AuthSettingsControllerTest extends TestCase {
 		$oldToken = $this->mockAuthToken(42);
 		$oldToken->method('getUID')->willReturn($this->uid);
 		$oldToken->method('getScopeAsArray')->willReturn([]);
-		$this->mockGetTokenById(42, $oldToken);
+		$this->mockLoginOfUser(42, $oldToken);
 		$newToken = new PublicKeyToken();
 		$newToken->setId(43);
 		$this->tokenProvider->method('generateToken')->willReturn($newToken);
 		$this->tokenProvider->expects($this->once())
 			->method('updateToken')
 			->with($newToken);
-		$this->mockActivityManager(Provider::APP_TOKEN_REGENERATED);
+		$this->mockActivityManager(Provider::APP_TOKEN_REGENERATED, 43);
 		$expires = $this->now + 90 * 86400;
 		$this->expectAuditEvent('auth.app_password.regenerated', ['tokenId' => 42, 'newTokenId' => 43, 'expires' => date('c', $expires)], 'App password with ID "%s" was regenerated as ID "%s", expires: %s');
 
@@ -988,7 +892,7 @@ class AuthSettingsControllerTest extends TestCase {
 		$token = $this->mockAuthToken(42);
 		$token->method('getUID')->willReturn($this->uid);
 		$token->method('__call')->willReturnCallback(fn (string $method) => $method === 'getOrigin' ? TokenOrigin::Client->value : null);
-		$this->mockGetTokenById(42, $token);
+		$this->mockLoginOfUser(42, $token);
 		$this->tokenProvider->expects($this->never())
 			->method('generateToken');
 		$this->tokenProvider->expects($this->never())
@@ -1013,40 +917,14 @@ class AuthSettingsControllerTest extends TestCase {
 		$this->assertTrue($attributes[0]->newInstance()->getStrict());
 	}
 
-	public function testUpdateExpired(): void {
-		$tokenId = 42;
-		$token = $this->createMock(PublicKeyToken::class);
-
-		$token->expects($this->once())
-			->method('getUID')
-			->willReturn($this->uid);
-
-		$this->tokenProvider->expects($this->once())
-			->method('getTokenById')
-			->with($this->equalTo($tokenId))
-			->willThrowException(new ExpiredTokenException($token));
-
-		$this->tokenProvider->expects($this->once())
-			->method('updateToken')
-			->with($this->equalTo($token));
-
-		$this->assertSame(['scope' => [IToken::SCOPE_FILESYSTEM => true]], $this->controller->update($tokenId, [IToken::SCOPE_FILESYSTEM => true], 'App password')->getData());
-	}
-
 	public function testUpdateTokenWrongUser(): void {
 		$tokenId = 42;
-		$token = $this->createMock(PublicKeyToken::class);
 
-		$this->mockGetTokenById($tokenId, $token);
+		// The login belongs to another user
+		$this->mockLoginOfUser($tokenId, null);
 
-		$token->expects($this->once())
-			->method('getUID')
-			->willReturn('foobar');
-
-		$token->expects($this->never())
-			->method('setScope');
 		$this->tokenProvider->expects($this->never())
-			->method('updateToken');
+			->method('updateLogin');
 
 		$response = $this->controller->update($tokenId, [IToken::SCOPE_FILESYSTEM => true], 'App password');
 		$this->assertSame([], $response->getData());
@@ -1054,17 +932,25 @@ class AuthSettingsControllerTest extends TestCase {
 	}
 
 	public function testUpdateTokenNonExisting(): void {
-		$this->tokenProvider->expects($this->once())
-			->method('getTokenById')
-			->with($this->equalTo(42))
-			->willThrowException(new InvalidTokenException('Token does not exist'));
+		$this->mockLoginOfUser(42, null);
 
 		$this->tokenProvider->expects($this->never())
-			->method('updateToken');
+			->method('updateLogin');
 
 		$response = $this->controller->update(42, [IToken::SCOPE_FILESYSTEM => true], 'App password');
 		$this->assertSame([], $response->getData());
 		$this->assertSame(\OCP\AppFramework\Http::STATUS_NOT_FOUND, $response->getStatus());
+	}
+
+	public function testUpdateOfAWipePendingLoginIsNotFound(): void {
+		$token = $this->mockAuthToken(42, IToken::WIPE_TOKEN);
+		$this->mockLoginOfUser(42, $token);
+
+		$this->tokenProvider->expects($this->never())
+			->method('updateLogin');
+
+		$response = $this->controller->update(42, [IToken::SCOPE_FILESYSTEM => true], 'Laptop');
+		$this->assertSame(Http::STATUS_NOT_FOUND, $response->getStatus());
 	}
 
 	private function mockSessionForCreate(): void {
@@ -1094,12 +980,15 @@ class AuthSettingsControllerTest extends TestCase {
 				&& $event->getLogMessage() === $message));
 	}
 
-	private function mockActivityManager(?string $subject = null): void {
+	private function mockActivityManager(?string $subject = null, ?int $objectId = null): void {
 		$event = $this->createMock(IEvent::class);
 		if ($subject !== null) {
-			foreach (['setApp', 'setType', 'setAffectedUser', 'setAuthor', 'setObject'] as $method) {
+			foreach (['setApp', 'setType', 'setAffectedUser', 'setAuthor'] as $method) {
 				$event->method($method)->willReturnSelf();
 			}
+			$event->method('setObject')
+				->with('app_token', $objectId)
+				->willReturnSelf();
 			$event->expects($this->once())
 				->method('setSubject')
 				->with($subject, $this->anything())
@@ -1113,23 +1002,16 @@ class AuthSettingsControllerTest extends TestCase {
 			->method('publish');
 	}
 
-	/**
-	 * @param int $tokenId
-	 * @param $token
-	 */
-	private function mockGetTokenById(int $tokenId, $token): void {
+	private function mockLoginOfUser(int $id, ?IToken $token): void {
 		$this->tokenProvider->expects($this->once())
-			->method('getTokenById')
-			->with($this->equalTo($tokenId))
+			->method('getLoginOfUser')
+			->with($this->uid, $id)
 			->willReturn($token);
 	}
 
 	public function testRemoteWipeNotSuccessful(): void {
 		$token = $this->createMock(IToken::class);
-		$token->expects($this->once())
-			->method('getUID')
-			->willReturn($this->uid);
-		$this->mockGetTokenById(123, $token);
+		$this->mockLoginOfUser(123, $token);
 
 		$this->remoteWipe->expects($this->once())
 			->method('markTokenForWipe')
@@ -1146,11 +1028,8 @@ class AuthSettingsControllerTest extends TestCase {
 	}
 
 	public function testRemoteWipeWrongUser(): void {
-		$token = $this->createMock(IToken::class);
-		$token->expects($this->once())
-			->method('getUID')
-			->willReturn('definetly-not-' . $this->uid);
-		$this->mockGetTokenById(123, $token);
+		// The login belongs to another user
+		$this->mockLoginOfUser(123, null);
 
 		$this->remoteWipe->expects($this->never())
 			->method('markTokenForWipe');
@@ -1161,19 +1040,25 @@ class AuthSettingsControllerTest extends TestCase {
 		$this->assertEquals($expected, $response);
 	}
 
+	public function testRemoteWipeOfAWipePendingLoginIsNotFound(): void {
+		$token = $this->mockAuthToken(123, IToken::WIPE_TOKEN);
+		$this->mockLoginOfUser(123, $token);
+
+		$this->remoteWipe->expects($this->never())
+			->method('markTokenForWipe');
+
+		$this->assertEquals(new JSONResponse([], Http::STATUS_NOT_FOUND), $this->controller->wipe(123));
+	}
+
 	public function testRemoteWipeSuccessful(): void {
 		$token = $this->createMock(IWipeableToken::class);
-		$token->expects($this->once())
-			->method('getUID')
-			->willReturn($this->uid);
-		$this->mockGetTokenById(123, $token);
+		$this->mockLoginOfUser(123, $token);
 
 		$this->remoteWipe->expects($this->once())
 			->method('markTokenForWipe')
 			->with($token)
 			->willReturn(true);
 
-		$token->method('getId')->willReturn(123);
 		$this->expectAuditEvent('auth.remote_wipe.requested', ['tokenId' => 123], 'Remote wipe was requested for app password with ID "%s"');
 
 		$response = $this->controller->wipe(123);

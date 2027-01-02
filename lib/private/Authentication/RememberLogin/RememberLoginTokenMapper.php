@@ -12,8 +12,10 @@ namespace OC\Authentication\RememberLogin;
 use OC\AppFramework\ORM\EntityManager;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\ORM\Repository;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IConfig;
 use OCP\IDBConnection;
+use OCP\Snowflake\ISnowflakeDecoder;
 use OCP\Snowflake\ISnowflakeGenerator;
 use Override;
 
@@ -27,6 +29,7 @@ class RememberLoginTokenMapper extends Repository {
 		IDBConnection $connection,
 		EntityManager $entityManager,
 		private readonly ISnowflakeGenerator $snowflakeGenerator,
+		private readonly ISnowflakeDecoder $snowflakeDecoder,
 		private readonly IConfig $config,
 	) {
 		/** @psalm-suppress InternalMethod */
@@ -57,6 +60,36 @@ class RememberLoginTokenMapper extends Repository {
 	 */
 	public function deleteByUid(string $uid): int {
 		return $this->deleteBy(['uid' => $uid]);
+	}
+
+	/**
+	 * When the token was created, as its snowflake ID tells
+	 */
+	public function getIssuedAt(RememberLoginToken $token): int {
+		return $this->snowflakeDecoder->decode((string)$token->id)->getCreatedAt()->getTimestamp();
+	}
+
+	/**
+	 * Mark the token as replaced at $time, unless a concurrent request did already, so its grace period isn't extended
+	 */
+	public function markSuperseded(RememberLoginToken $token, int $time): void {
+		$qb = $this->connection->getQueryBuilder();
+		$qb->update($this->getTableName())
+			->set('superseded_at', $qb->createNamedParameter($time, IQueryBuilder::PARAM_INT))
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($token->id)))
+			->andWhere($qb->expr()->isNull('superseded_at'))
+			->executeStatement();
+	}
+
+	/**
+	 * Removes every remembered login token that a remember-me login replaced before the given timestamp
+	 */
+	public function deleteSupersededBefore(int $timestamp): int {
+		$qb = $this->connection->getQueryBuilder();
+		$qb->delete($this->getTableName())
+			->where($qb->expr()->lt('superseded_at', $qb->createNamedParameter($timestamp, IQueryBuilder::PARAM_INT)));
+
+		return $qb->executeStatement();
 	}
 
 	/**

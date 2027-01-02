@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Test\User\BackgroundJobs;
 
 use OC\Authentication\RememberLogin\RememberLoginTokenMapper;
+use OC\Authentication\Token\IProvider;
 use OC\User\BackgroundJobs\CleanupLoginTokens;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\DB\QueryBuilder\IExpressionBuilder;
@@ -56,6 +57,9 @@ class CleanupLoginTokensTest extends TestCase {
 		$this->rememberLoginTokenMapper->expects($this->once())
 			->method('deleteOlderThan')
 			->with($cutoff);
+		$this->rememberLoginTokenMapper->expects($this->once())
+			->method('deleteSupersededBefore')
+			->with(self::NOW - IProvider::SUPERSEDED_GRACE_PERIOD);
 
 		$qb = $this->createMock(IQueryBuilder::class);
 		$qb->method('expr')->willReturn($this->createMock(IExpressionBuilder::class));
