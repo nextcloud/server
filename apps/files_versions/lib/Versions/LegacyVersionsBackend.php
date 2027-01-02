@@ -15,6 +15,7 @@ use OCA\DAV\Connector\Sabre\Exception\Forbidden;
 use OCA\Files_Sharing\External\Storage as ExternalShareStorage;
 use OCA\Files_Versions\Db\VersionEntity;
 use OCA\Files_Versions\Db\VersionsMapper;
+use OCA\Files_Versions\Sabre\Plugin;
 use OCA\Files_Versions\Storage;
 use OCP\Constants;
 use OCP\Files\File;
@@ -326,7 +327,24 @@ class LegacyVersionsBackend implements IVersionBackend, IDeletableVersionBackend
 
 	#[\Override]
 	public function setMetadataValue(Node $node, int $revision, string $key, string $value): void {
-		if (!$this->currentUserHasPermissions($node, Constants::PERMISSION_UPDATE)) {
+		$hasPermission = false;
+		try {
+			$hasPermission = $this->currentUserHasPermissions($node, Constants::PERMISSION_UPDATE);
+		} catch (NotFoundException $e) {
+			if ($key !== Plugin::AUTHOR) {
+				throw $e;
+			}
+		}
+
+		if (!$hasPermission && $key === Plugin::AUTHOR) {
+			try {
+				$hasPermission = $this->currentUserHasPermissions($node->getParent(), Constants::PERMISSION_CREATE);
+			} catch (NotFoundException) {
+				$hasPermission = false;
+			}
+		}
+
+		if (!$hasPermission) {
 			throw new Forbidden('You cannot update the version\'s metadata because you do not have update permissions on the source file.');
 		}
 
