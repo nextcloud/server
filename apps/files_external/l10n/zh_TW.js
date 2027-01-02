@@ -2,7 +2,7 @@ OC.L10N.register(
     "files_external",
     {
     "You are not logged in" : "您尚未登入",
-    "Permission denied" : "沒有權限",
+    "Permission denied" : "權限被拒絕",
     "Storage with ID \"%d\" not found" : "沒有找到 ID 為「%d」的儲存空間",
     "Forbidden to manage local mounts" : "禁止管理本機掛載",
     "Invalid backend or authentication mechanism class" : "無效的後端或認證機制類別",
