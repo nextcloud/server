@@ -158,8 +158,10 @@ class ReferenceManager implements IReferenceManager {
 		$cacheKey = $public
 			? $provider->getCacheKeyPublic($referenceId, $sharingToken)
 			: $provider->getCacheKey($referenceId);
+		// Providers pick prefix and key on their own, so keyed entries also name their provider.
+		// Entries without a key stay at md5(prefix), where ReferenceController::preview() looks them up.
 		return md5($provider->getCachePrefix($referenceId)) . (
-			$cacheKey !== null ? ('-' . md5($cacheKey)) : ''
+			$cacheKey !== null ? ('-' . md5($provider::class) . '-' . md5($cacheKey)) : ''
 		);
 	}
 
@@ -177,7 +179,9 @@ class ReferenceManager implements IReferenceManager {
 			return;
 		}
 
-		$this->cache->remove(md5($cachePrefix) . '-' . md5($cacheKey));
+		foreach ($this->getProviders() as $provider) {
+			$this->cache->remove(md5($cachePrefix) . '-' . md5($provider::class) . '-' . md5($cacheKey));
+		}
 	}
 
 	/**
