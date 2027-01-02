@@ -47,12 +47,13 @@ interface IProvider {
 	 * Get a token by token id
 	 *
 	 * @param string $tokenId
+	 * @param bool $allowReadFromCache Whether the token may be one that another request has changed or removed meanwhile
 	 * @throws InvalidTokenException
 	 * @throws ExpiredTokenException
 	 * @throws WipeTokenException
 	 * @return OCPIToken
 	 */
-	public function getToken(string $tokenId): OCPIToken;
+	public function getToken(string $tokenId, bool $allowReadFromCache = true): OCPIToken;
 
 	/**
 	 * Get a token by token id

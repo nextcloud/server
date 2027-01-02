@@ -18,6 +18,7 @@ use OC\Authentication\Token\IProvider;
 use OC\Authentication\Token\PublicKeyToken;
 use OC\Security\CSRF\CsrfTokenManager;
 use OC\Session\Memory;
+use OC\Session\SessionIdRenewer;
 use OC\User\LoginException;
 use OC\User\Manager;
 use OC\User\Session;
@@ -36,6 +37,7 @@ use OCP\IRequest;
 use OCP\IRequestId;
 use OCP\ISession;
 use OCP\IUser;
+use OCP\Lock\ILockingProvider;
 use OCP\Lockdown\ILockdownManager;
 use OCP\Security\Bruteforce\IThrottler;
 use OCP\Security\ISecureRandom;
@@ -64,6 +66,7 @@ class SessionTest extends TestCase {
 	private LoggerInterface&MockObject $logger;
 	private IEventDispatcher&MockObject $dispatcher;
 	private RememberLoginTokenMapper&MockObject $rememberLoginTokenMapper;
+	private ILockingProvider&MockObject $lockingProvider;
 
 	#[\Override]
 	protected function setUp(): void {
@@ -87,6 +90,8 @@ class SessionTest extends TestCase {
 		$this->dispatcher = $this->createMock(IEventDispatcher::class);
 		$this->rememberLoginTokenMapper = $this->createMock(RememberLoginTokenMapper::class);
 		$this->overwriteService(RememberLoginTokenMapper::class, $this->rememberLoginTokenMapper);
+		$this->lockingProvider = $this->createMock(ILockingProvider::class);
+		$this->overwriteService(ILockingProvider::class, $this->lockingProvider);
 		$this->userSession = $this->getMockBuilder(Session::class)
 			->setConstructorArgs([
 				$this->manager,
@@ -1334,6 +1339,27 @@ class SessionTest extends TestCase {
 		$this->assertFalse($userSession->loginWithCookie('foo', $token, $oldSessionId));
 	}
 
+	public function testRememberLoginKeepsTheTokenWhileTheSessionIdIsRenewed(): void {
+		$this->lockingProvider->method('isLocked')
+			->with(SessionIdRenewer::getLockPath('sess321'), ILockingProvider::LOCK_EXCLUSIVE)
+			->willReturn(true);
+		$this->manager->method('get')
+			->with('foo')
+			->willReturn($this->createMock(IUser::class));
+		$storedToken = new RememberLoginToken();
+		$storedToken->uid = 'foo';
+		$this->rememberLoginTokenMapper->method('findByToken')
+			->willReturn($storedToken);
+		$this->tokenProvider->method('getToken')
+			->willThrowException(new InvalidTokenException());
+		$this->rememberLoginTokenMapper->expects($this->never())
+			->method('deleteByToken');
+		$this->session->expects($this->never())
+			->method('regenerateId');
+
+		$this->assertFalse($this->userSession->loginWithCookie('foo', 'goodToken', 'sess321'));
+	}
+
 	public function testRememberLoginLegacyToken(): void {
 		$session = $this->createMock(Memory::class);
 		$manager = $this->createMock(Manager::class);
@@ -1799,12 +1825,118 @@ class SessionTest extends TestCase {
 
 	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'renewMagicSessionIdData')]
 	public function testRenewMagicSessionId(array $cookies, bool $expectRenewal): void {
+		$this->rememberLoginTokenMapper->method('findByToken')
+			->willThrowException(new DoesNotExistException(''));
 		$this->userSession->expects($expectRenewal ? $this->once() : $this->never())
 			->method('setMagicInCookie')
 			->with('u', 't');
 		$this->mockRequestCookies($cookies);
 
 		$this->userSession->renewMagicSessionId('old');
+	}
+
+	public static function renewMagicSessionIdTokenData(): array {
+		return [
+			'own remember-me token is replaced' => ['owner' => 'u', 'expectedToken' => 'new'],
+			'token of another user is kept' => ['owner' => 'other', 'expectedToken' => 't'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'renewMagicSessionIdTokenData')]
+	public function testRenewMagicSessionIdReplacesTheRememberMeToken(string $owner, string $expectedToken): void {
+		$storedToken = new RememberLoginToken();
+		$storedToken->uid = $owner;
+		$storedToken->token = 't';
+		$this->rememberLoginTokenMapper->method('findByToken')
+			->with('t')
+			->willReturn($storedToken);
+		$replaced = $expectedToken !== 't';
+		$this->random->method('generate')
+			->willReturn('new');
+		$this->rememberLoginTokenMapper->expects($replaced ? $this->once() : $this->never())
+			->method('insert')
+			->with($this->callback(fn (RememberLoginToken $token): bool => $token->uid === 'u' && $token->token === 'new'));
+		$this->rememberLoginTokenMapper->expects($replaced ? $this->once() : $this->never())
+			->method('deleteByToken')
+			->with('t');
+		$this->userSession->expects($this->once())
+			->method('setMagicInCookie')
+			->with('u', $expectedToken);
+		$this->mockRequestCookies(['nc_username' => 'u', 'nc_token' => 't', 'nc_session_id' => 'old']);
+
+		$this->userSession->renewMagicSessionId('old');
+	}
+
+	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+	#[\PHPUnit\Framework\Attributes\PreserveGlobalState(enabled: false)]
+	public function testRenewMagicSessionIdFollowsTheCookieOfTheSameRequest(): void {
+		$sessionId = 'first';
+		$this->session->method('getId')
+			->willReturnCallback(function () use (&$sessionId): string {
+				return $sessionId;
+			});
+		$this->random->method('generate')
+			->willReturnOnConsecutiveCalls('token1', 'token2', 'token3');
+		$storedToken = new RememberLoginToken();
+		$storedToken->uid = 'u';
+		$this->rememberLoginTokenMapper->method('findByToken')
+			->willReturn($storedToken);
+		$replacedTokens = [];
+		$this->rememberLoginTokenMapper->method('deleteByToken')
+			->willReturnCallback(function (string $token) use (&$replacedTokens): int {
+				$replacedTokens[] = $token;
+				return 1;
+			});
+		$this->mockRequestCookies([]);
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')
+			->willReturn('u');
+		$userSession = new Session($this->manager, $this->session, $this->timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher);
+
+		$userSession->createRememberMeToken($user);
+		$sessionId = 'second';
+		$userSession->renewMagicSessionId('first');
+		$sessionId = 'third';
+		$userSession->renewMagicSessionId('second');
+
+		$this->assertSame(['token1', 'token2'], $replacedTokens);
+	}
+
+	public static function invalidSessionTokenData(): array {
+		return [
+			'token was invalidated' => ['storedUserId' => 'foo', 'expectLogout' => true],
+			'another request replaced the session' => ['storedUserId' => null, 'expectLogout' => false],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'invalidSessionTokenData')]
+	public function testInvalidSessionToken(?string $storedUserId, bool $expectLogout): void {
+		$userId = 'foo';
+		$this->session->method('getId')
+			->willReturn('sess123');
+		$this->session->method('get')
+			->willReturnCallback(function (string $key) use (&$userId): ?string {
+				return $key === 'user_id' ? $userId : null;
+			});
+		$this->session->method('reopen')
+			->willReturnCallback(function () use (&$userId, $storedUserId): bool {
+				$userId = $storedUserId;
+				return true;
+			});
+		$this->manager->method('get')
+			->with('foo')
+			->willReturn($this->createMock(IUser::class));
+		$this->tokenProvider->method('getToken')
+			->willThrowException(new InvalidTokenException());
+		$this->session->expects($expectLogout ? $this->atLeastOnce() : $this->never())
+			->method('clear')
+			->willReturnCallback(function () use (&$userId): void {
+				$userId = null;
+			});
+		$this->userSession->expects($expectLogout ? $this->once() : $this->never())
+			->method('unsetMagicInCookie');
+
+		$this->assertNull($this->userSession->getUser());
 	}
 
 	public function testEndInactiveSessionKeepsTheRememberMeCookies(): void {

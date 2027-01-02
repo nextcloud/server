@@ -22,6 +22,7 @@ use OC\Hooks\Emitter;
 use OC\Hooks\PublicEmitter;
 use OC\Http\CookieHelper;
 use OC\Security\CSRF\CsrfTokenManager;
+use OC\Session\SessionIdRenewer;
 use OCA\DAV\Connector\Sabre\Auth;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\TTransactional;
@@ -37,6 +38,7 @@ use OCP\IRequest;
 use OCP\ISession;
 use OCP\IUser;
 use OCP\IUserSession;
+use OCP\Lock\ILockingProvider;
 use OCP\Lockdown\ILockdownManager;
 use OCP\Security\Bruteforce\IThrottler;
 use OCP\Security\ISecureRandom;
@@ -76,6 +78,9 @@ class Session implements IUserSession, Emitter {
 
 	private ?RememberLoginTokenMapper $rememberLoginTokenMapper = null;
 	private ?IThrottler $throttler = null;
+
+	/** @var array{nc_username: string, nc_token: string, nc_session_id: string}|null The remember-me cookies this request has sent */
+	private ?array $sentMagicCookies = null;
 
 	public function __construct(
 		private Manager $manager,
@@ -245,6 +250,10 @@ class Session implements IUserSession, Emitter {
 		}
 
 		if ($this->validateToken($token, checkOwner: true) === null) {
+			if ($this->wasSessionReplaced()) {
+				$this->activeUser = null;
+				return;
+			}
 			// Session was invalidated
 			$this->logout();
 		}
@@ -253,6 +262,18 @@ class Session implements IUserSession, Emitter {
 		if ($this->isLoggedIn()) {
 			$this->getUser()->updateLastLoginTimestamp();
 		}
+	}
+
+	/**
+	 * Read the session again and check whether another request gave it a new id or ended it
+	 */
+	private function wasSessionReplaced(): bool {
+		$reopened = $this->session->reopen();
+		$replaced = $this->session->get('user_id') === null;
+		if ($reopened) {
+			$this->session->close();
+		}
+		return $replaced;
 	}
 
 	/**
@@ -1007,12 +1028,22 @@ class Session implements IUserSession, Emitter {
 
 	/**
 	 * perform login using the magic cookie (remember login)
+	 *
+	 * Fails without using up the remember-me token while another request renews the id of the old session.
 	 */
 	public function loginWithCookie(string $uid, string $currentToken, string $oldSessionId): bool {
 		$this->dispatcher->dispatchTyped(new BeforeUserLoggedInWithCookieEvent($uid));
 		$user = $this->manager->get($uid);
 		if (is_null($user)) {
 			// user does not exist
+			return false;
+		}
+
+		if (Server::get(ILockingProvider::class)->isLocked(SessionIdRenewer::getLockPath($oldSessionId), ILockingProvider::LOCK_EXCLUSIVE)) {
+			$this->logger->debug('Another request renews the session id, not using the remember-me token', [
+				'app' => 'core',
+				'user' => $uid,
+			]);
 			return false;
 		}
 
@@ -1227,9 +1258,10 @@ class Session implements IUserSession, Emitter {
 			CookieHelper::SAMESITE_LAX
 		);
 		try {
+			$sessionId = $this->session->getId();
 			CookieHelper::setCookie(
 				'nc_session_id',
-				$this->session->getId(),
+				$sessionId,
 				$maxAge,
 				$webRoot,
 				$domain,
@@ -1237,6 +1269,11 @@ class Session implements IUserSession, Emitter {
 				true,
 				CookieHelper::SAMESITE_LAX
 			);
+			$this->sentMagicCookies = [
+				'nc_username' => $username,
+				'nc_token' => $token,
+				'nc_session_id' => $sessionId,
+			];
 		} catch (SessionNotAvailableException $ex) {
 			// ignore
 		}
@@ -1245,14 +1282,28 @@ class Session implements IUserSession, Emitter {
 	/**
 	 * Point the remember-me cookie at the regenerated session id, so cookie
 	 * login can still find the token that was renewed along with it.
+	 * Cookies that this request has already sent take precedence over the
+	 * ones it came with.
+	 *
+	 * The remember-me token is replaced as well, the old one stops working.
+	 * Legacy tokens from the user preferences are kept.
 	 */
 	public function renewMagicSessionId(string $oldSessionId): void {
 		$request = Server::get(IRequest::class);
-		$username = $request->getCookie('nc_username');
-		$token = $request->getCookie('nc_token');
-		$sessionId = $request->getCookie('nc_session_id');
+		$username = $this->sentMagicCookies['nc_username'] ?? $request->getCookie('nc_username');
+		$token = $this->sentMagicCookies['nc_token'] ?? $request->getCookie('nc_token');
+		$sessionId = $this->sentMagicCookies['nc_session_id'] ?? $request->getCookie('nc_session_id');
 		if (!is_string($username) || !is_string($token) || $sessionId !== $oldSessionId) {
 			return;
+		}
+		$mapper = $this->getRememberLoginTokenMapper();
+		try {
+			if ($mapper->findByToken($token)->uid === $username) {
+				$newToken = $this->createRememberLoginToken($username);
+				$mapper->deleteByToken($token);
+				$token = $newToken;
+			}
+		} catch (DoesNotExistException) {
 		}
 		$this->setMagicInCookie($username, $token);
 	}
@@ -1261,6 +1312,7 @@ class Session implements IUserSession, Emitter {
 	 * Remove cookie for "remember username"
 	 */
 	public function unsetMagicInCookie() {
+		$this->sentMagicCookies = null;
 		//TODO: DI for cookies and IRequest
 		$secureCookie = Server::get(IRequest::class)->getServerProtocol() === 'https';
 		$domain = $this->config->getSystemValueString('cookie_domain');
