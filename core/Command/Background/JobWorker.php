@@ -13,6 +13,7 @@ use OC\BackgroundJob\JobClassesRegistry;
 use OC\BackgroundJob\JobRuns;
 use OC\Core\Command\InterruptedException;
 use OCP\BackgroundJob\IJobList;
+use OCP\Config\IUserConfig;
 use OCP\Files\ISetupManager;
 use OCP\ITempManager;
 use Psr\Log\LoggerInterface;
@@ -29,6 +30,7 @@ class JobWorker extends JobBase {
 		private ISetupManager $setupManager,
 		private readonly JobRuns $jobRuns,
 		private readonly JobClassesRegistry $jobClassesRegistry,
+		private readonly IUserConfig $userConfig,
 	) {
 		parent::__construct($jobList, $logger);
 	}
@@ -153,6 +155,7 @@ class JobWorker extends JobBase {
 			// clean up after unclean jobs
 			$this->setupManager->tearDown();
 			$this->tempManager->clean();
+			$this->userConfig->clearCacheAll();
 
 			$this->jobList->setLastJob($job);
 			$this->jobList->unlockJob($job);

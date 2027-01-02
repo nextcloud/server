@@ -12,6 +12,7 @@ use OC\Config\ConfigManager;
 use OC\Config\PresetManager;
 use OC\Config\UserConfig;
 use OC\Config\UserConfigEntry;
+use OC\DB\Connection;
 use OCP\Config\Exceptions\TypeConflictException;
 use OCP\Config\Exceptions\UnknownKeyException;
 use OCP\Config\IUserConfig;
@@ -1811,5 +1812,83 @@ class UserConfigTest extends TestCase {
 			],
 			$userConfig->statusCache()
 		);
+	}
+
+	private function countQueries(callable $callback): int {
+		$connection = Server::get(Connection::class);
+		$before = $connection->getStats()['executed'];
+		$callback();
+		return $connection->getStats()['executed'] - $before;
+	}
+
+	public function testPreloadUsers(): void {
+		$expected = $this->generateUserConfig(['user1', 'user2'])->statusCache()['fastCache'];
+
+		$userConfig = $this->generateUserConfig();
+		$this->assertSame(1, $this->countQueries(fn () => $userConfig->preloadUsers(['user1', 'user2', 'user1', 'without-config', '404', ''])));
+
+		$status = $userConfig->statusCache();
+		$this->assertEquals(array_merge($expected, ['without-config' => []]) + ['404' => []], $status['fastCache']);
+		$this->assertSame([], $status['lazyCache']);
+
+		$this->assertSame(0, $this->countQueries(function () use ($userConfig): void {
+			$this->assertSame('value2a', $userConfig->getValueString('user1', 'app2', 'key2'));
+			$this->assertSame('value4', $userConfig->getValueString('user1', 'app2', 'key4'));
+			$this->assertTrue($userConfig->isSensitive('user1', 'app2', 'key4'));
+			$this->assertTrue($userConfig->getValueBool('without-config', 'core', 'enabled', true));
+			$this->assertSame('default', $userConfig->getValueString('404', 'app1', 'key1', 'default'));
+		}));
+		$this->assertSame('value3', $userConfig->getValueString('user1', 'app2', 'key3', lazy: true));
+	}
+
+	public function testPreloadUsersKeepsLoadedConfig(): void {
+		$userConfig = $this->generateUserConfig(['user1']);
+		$userConfig->setValueString('user1', 'app2', 'key9', 'changed');
+
+		$userConfig->preloadUsers(['user1', 'user2', 'user3']);
+		$this->assertSame('changed', $userConfig->getValueString('user1', 'app2', 'key9'));
+
+		$this->assertSame(0, $this->countQueries(fn () => $userConfig->preloadUsers(['user1', 'user2', 'user3'])));
+	}
+
+	public function testPreloadUsersKeepsLoadedUsersInFullCache(): void {
+		$userConfig = $this->generateUserConfig();
+		$userConfig->preloadUsers(array_map(static fn (int $i): string => 'cached' . $i, range(1, 512)));
+
+		$userIds = ['cached1', 'new1', 'new2'];
+		$this->assertSame(1, $this->countQueries(function () use ($userConfig, $userIds): void {
+			$userConfig->preloadUsers($userIds);
+			foreach ($userIds as $userId) {
+				$this->assertSame('default', $userConfig->getValueString($userId, 'app1', 'key1', 'default'));
+			}
+		}));
+		$this->assertCount(512, $userConfig->statusCache()['fastCache']);
+	}
+
+	public function testUserWithoutConfigIsQueriedOnce(): void {
+		$userConfig = $this->generateUserConfig();
+
+		$this->assertSame(1, $this->countQueries(function () use ($userConfig): void {
+			$this->assertSame('default', $userConfig->getValueString('without-config', 'app1', 'key1', 'default'));
+			$this->assertSame('default', $userConfig->getValueString('without-config', 'app1', 'key2', 'default'));
+		}));
+
+		$userConfig->setValueString('without-config', 'app1', 'key1', 'value');
+		$this->assertSame('value', $userConfig->getValueString('without-config', 'app1', 'key1'));
+		$userConfig->deleteAllUserConfig('without-config');
+		$this->assertSame('default', $userConfig->getValueString('without-config', 'app1', 'key1', 'default'));
+	}
+
+	public function testSetValueThatAnotherProcessInserted(): void {
+		$userConfig = $this->generateUserConfig();
+		$this->assertSame([], $userConfig->getKeys('without-config', 'app1'));
+		$this->generateUserConfig()->setValueString('without-config', 'app1', 'key1', 'other process');
+
+		try {
+			$this->assertTrue($userConfig->setValueString('without-config', 'app1', 'key1', 'value'));
+			$this->assertSame('value', $this->generateUserConfig()->getValueString('without-config', 'app1', 'key1'));
+		} finally {
+			$userConfig->deleteAllUserConfig('without-config');
+		}
 	}
 }
