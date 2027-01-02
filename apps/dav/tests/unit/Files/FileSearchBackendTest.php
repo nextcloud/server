@@ -28,7 +28,8 @@ use OCP\FilesMetadata\IFilesMetadataManager;
 use OCP\IUser;
 use OCP\Share\IManager;
 use PHPUnit\Framework\MockObject\MockObject;
-use Sabre\DAV\Exception\BadRequest; use SearchDAV\Backend\SearchPropertyDefinition;
+use Sabre\DAV\Exception\BadRequest;
+use SearchDAV\Backend\SearchPropertyDefinition;
 use SearchDAV\Query\Limit;
 use SearchDAV\Query\Literal;
 use SearchDAV\Query\Operator;
@@ -424,4 +425,24 @@ class FileSearchBackendTest extends TestCase {
 
 		$this->search->preloadPropertyFor($nodes, $requestProperties);
 	}
+	public function testSearchUnsupportedFileIdComparisonReturnsBadRequest(): void {
+		$this->tree->expects($this->any())->method('getNodeForPath')->willReturn($this->davFolder);
+		$this->searchFolder->expects($this->once())->method('search')->willThrowException(new \InvalidArgumentException('Unsupported comparison for field fileid: lt'));
+		try {
+			$this->search->search($this->getBasicQuery(Operator::OPERATION_LESS_THAN, '{http://owncloud.org/ns}fileid', 10000));
+			$this->fail('Expected BadRequest to be thrown');
+		} catch (BadRequest $e) {
+			$this->assertSame(400, $e->getHTTPCode());
+			$this->assertSame('Unsupported comparison for field fileid: lt', $e->getMessage());
+		}
+	}
+
+	public function testSearchUnrelatedInvalidArgumentIsNotMasked(): void {
+		$this->tree->expects($this->any())->method('getNodeForPath')->willReturn($this->davFolder);
+		$this->searchFolder->expects($this->once())->method('search')->willThrowException(new \InvalidArgumentException('Unrelated internal error'));
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionMessage('Unrelated internal error');
+		$this->search->search($this->getBasicQuery(Operator::OPERATION_EQUAL, '{DAV:}displayname', 'test'));
+	}
+
 }

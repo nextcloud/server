@@ -33,7 +33,8 @@ use OCP\FilesMetadata\IMetadataQuery;
 use OCP\FilesMetadata\Model\IMetadataValueWrapper;
 use OCP\IUser;
 use OCP\Share\IManager;
-use Sabre\DAV\Exception\BadRequest; use Sabre\DAV\Exception\NotFound;
+use Sabre\DAV\Exception\BadRequest;
+use Sabre\DAV\Exception\NotFound;
 use Sabre\DAV\INode;
 use SearchDAV\Backend\ISearchBackend;
 use SearchDAV\Backend\SearchPropertyDefinition;
@@ -168,7 +169,53 @@ class FileSearchBackend implements ISearchBackend {
 	 * @return SearchResult[]
 	 */
 	#[\Override]
-	public function search(Query $search): array { try { return $this->searchInternal($search); } catch (\InvalidArgumentException $e) { throw new BadRequest($e->getMessage(), 0, $e); } } private function searchInternal(Query $search): array {
+	public function search(Query $search): array {
+		try {
+			return $this->searchInternal($search);
+		} catch (\InvalidArgumentException $e) {
+			if (!$this->isUnsupportedSearchQuery($e)) {
+				throw $e;
+			}
+			throw new BadRequest($e->getMessage(), 0, $e);
+		}
+	}
+
+	/**
+	 * Only query validation errors should be reported as a bad request.
+	 * Other InvalidArgumentException cases may indicate an internal error
+	 * and must not be masked as a client error.
+	 */
+	private function isUnsupportedSearchQuery(\InvalidArgumentException $e): bool {
+		$message = $e->getMessage();
+		$prefixes = [
+			'Cannot search non indexed metadata key',
+			'Invalid argument ',
+			'Invalid extra type:',
+			'Invalid number of arguments for',
+			'Invalid operator type:',
+			'Invalid property value for',
+			'Invalid search query,',
+			'Invalid search scope:',
+			'Invalid search value for',
+			'Invalid type for field',
+			'Invalid type in array for field',
+			'Search is only supported on directories',
+			'Unsupported comparison',
+			'Unsupported operation',
+			'Unsupported property for search or order:',
+			'Unsupported query value',
+			'You need to specify a scope for the search.',
+			'searching by ',
+		];
+		foreach ($prefixes as $prefix) {
+			if (str_starts_with($message, $prefix)) {
+				return true;
+			}
+		}
+		return str_contains($message, 'is not supported');
+	}
+
+	private function searchInternal(Query $search): array {
 		switch (count($search->from)) {
 			case 0:
 				throw new \InvalidArgumentException('You need to specify a scope for the search.');
