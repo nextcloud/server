@@ -421,6 +421,36 @@ class ManagerTest extends TestCase {
 		$this->assertEquals($allOperationsCached, $allOperations);
 	}
 
+	public function testGetAllConfiguredEventsIgnoresNonArrayCache(): void {
+		$adminScope = $this->buildScope();
+		$userScope = $this->buildScope('jackie');
+		$entity = File::class;
+
+		$opId = $this->invokePrivate(
+			$this->manager,
+			'insertOperation',
+			['OCA\WFE\OtherTestOp', 'Test04', [], 'foo', $entity, [NodeCreatedEvent::class]]
+		);
+		$this->invokePrivate($this->manager, 'addScope', [$opId, $userScope]);
+
+		$cache = $this->createMock(ICache::class);
+		$cache->expects($this->once())
+			->method('get')
+			->with('events')
+			->willReturn(false);
+		$cache->expects($this->once())
+			->method('set')
+			->with('events', $this->callback(static fn ($events): bool => is_array($events) && count($events) === 1), 3600);
+		$this->cacheFactory->method('createDistributed')
+			->with('flow')
+			->willReturn($cache);
+
+		$events = $this->manager->getAllConfiguredEvents();
+
+		$this->assertCount(1, $events);
+		$this->assertArrayHasKey('OCA\WFE\OtherTestOp', $events);
+	}
+
 	public function testUpdateOperation(): void {
 		$adminScope = $this->buildScope();
 		$userScope = $this->buildScope('jackie');
