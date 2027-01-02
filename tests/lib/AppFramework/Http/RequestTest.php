@@ -1797,6 +1797,46 @@ class RequestTest extends \Test\TestCase {
 		$this->assertSame($expectedUri, $request->getRequestUri());
 	}
 
+	public static function dataGetRequestUriReplacesWebRoot(): array {
+		return [
+			'pretty URL' => ['/ocm/notifications', '', '/index.php', '/nc', '/nc/ocm/notifications'],
+			'pretty URL with query' => ['/?dir=/index.php', '', '/index.php', '/nc', '/nc/?dir=/index.php'],
+			'URL with script name' => ['/index.php/ocm/notifications', '', '/index.php', '/nc', '/nc/index.php/ocm/notifications'],
+			'pretty URL below the same web root' => ['/nc/ocm/notifications', '/nc', '/index.php', '/nc', '/nc/ocm/notifications'],
+			'pretty URL below another web root' => ['/internal/ocm/notifications', '/internal', '/index.php', '/nc', '/nc/ocm/notifications'],
+			'web root without trailing slash' => ['/internal', '/internal', '/index.php', '/nc', '/nc'],
+			'directory index in a subdirectory' => ['/ocs-provider/', '', '/ocs-provider/index.php', '/nc', '/nc/ocs-provider/'],
+			'overwritewebroot with trailing slash' => ['/ocm/notifications', '', '/index.php', '/nc/', '/nc/ocm/notifications'],
+			'overwritewebroot removes the web root' => ['/internal/ocm/notifications', '/internal', '/index.php', '/', '/ocm/notifications'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('dataGetRequestUriReplacesWebRoot')]
+	public function testGetRequestUriReplacesWebRoot(string $requestUri, string $webRoot, string $script, string $overwriteWebRoot, string $expectedUri): void {
+		$this->config
+			->method('getSystemValueString')
+			->willReturnMap([
+				['overwritewebroot', '', $overwriteWebRoot],
+				['overwritecondaddr', '', ''],
+			]);
+
+		$request = new Request(
+			[
+				'server' => [
+					'REQUEST_URI' => $requestUri,
+					'SCRIPT_NAME' => $webRoot . $script,
+					'SCRIPT_FILENAME' => \OC::$SERVERROOT . $script,
+				]
+			],
+			$this->requestId,
+			$this->config,
+			$this->csrfTokenManager,
+			$this->stream
+		);
+
+		$this->assertSame($expectedUri, $request->getRequestUri());
+	}
+
 	public function testPassesCSRFCheckWithGet(): void {
 		/** @var Request $request */
 		$request = $this->getMockBuilder(Request::class)
