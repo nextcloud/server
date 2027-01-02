@@ -31,7 +31,6 @@ class MetadataLiveEvent extends AMetadataEvent {
 	 * background/cron job, instead of the live process.
 	 * A similar MetadataBackgroundEvent will be broadcast on next cron tick.
 	 *
-	 * @return void
 	 * @since 28.0.0
 	 */
 	public function requestBackgroundJob(): void {
@@ -41,7 +40,6 @@ class MetadataLiveEvent extends AMetadataEvent {
 	/**
 	 * return true if any app that catch this event requested a re-run as background job
 	 *
-	 * @return bool
 	 * @since 28.0.0
 	 */
 	public function isRunAsBackgroundJobRequested(): bool {

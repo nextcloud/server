@@ -19,7 +19,6 @@ abstract class ATemplate implements JsonSerializable {
 	 * Return a unique id so the app can identify the template
 	 *
 	 * @since 18.0.0
-	 * @return string
 	 */
 	abstract public function getId(): string;
 
@@ -27,7 +26,6 @@ abstract class ATemplate implements JsonSerializable {
 	 * Return a title that is displayed to the user
 	 *
 	 * @since 18.0.0
-	 * @return string
 	 */
 	abstract public function getTitle(): string;
 
@@ -35,7 +33,6 @@ abstract class ATemplate implements JsonSerializable {
 	 * Return a link to the template preview image
 	 *
 	 * @since 18.0.0
-	 * @return string
 	 */
 	abstract public function getPreview(): string;
 

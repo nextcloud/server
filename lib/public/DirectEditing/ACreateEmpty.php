@@ -19,7 +19,6 @@ abstract class ACreateEmpty {
 	 * e.g. document/spreadsheet/presentation
 	 *
 	 * @since 18.0.0
-	 * @return string
 	 */
 	abstract public function getId(): string;
 
@@ -29,7 +28,6 @@ abstract class ACreateEmpty {
 	 * e.g Create a new document
 	 *
 	 * @since 18.0.0
-	 * @return string
 	 */
 	abstract public function getName(): string;
 
@@ -37,7 +35,6 @@ abstract class ACreateEmpty {
 	 * Default file extension for the new file
 	 *
 	 * @since 18.0.0
-	 * @return string
 	 */
 	abstract public function getExtension(): string;
 
@@ -45,7 +42,6 @@ abstract class ACreateEmpty {
 	 * Mimetype of the resulting created file
 	 *
 	 * @since 18.0.0
-	 * @return string
 	 */
 	abstract public function getMimetype(): string;
 

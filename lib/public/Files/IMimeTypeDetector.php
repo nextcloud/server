@@ -28,7 +28,6 @@ interface IMimeTypeDetector {
 	/**
 	 * Detect MIME type only based on the content of file
 	 * @param string $path
-	 * @return string
 	 * @since 18.0.0
 	 */
 	public function detectContent(string $path): string;

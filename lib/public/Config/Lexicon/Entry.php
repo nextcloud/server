@@ -71,7 +71,6 @@ class Entry {
 	/**
 	 * get expected type for config value
 	 *
-	 * @return ValueType
 	 * @since 32.0.0
 	 */
 	public function getValueType(): ValueType {
@@ -80,7 +79,6 @@ class Entry {
 
 	/**
 	 * @param string $default
-	 * @return string
 	 * @since 32.0.0
 	 */
 	private function convertFromString(string $default): string {
@@ -89,7 +87,6 @@ class Entry {
 
 	/**
 	 * @param int $default
-	 * @return string
 	 * @since 32.0.0
 	 */
 	private function convertFromInt(int $default): string {
@@ -98,7 +95,6 @@ class Entry {
 
 	/**
 	 * @param float $default
-	 * @return string
 	 * @since 32.0.0
 	 */
 	private function convertFromFloat(float $default): string {
@@ -107,7 +103,6 @@ class Entry {
 
 	/**
 	 * @param bool $default
-	 * @return string
 	 * @since 32.0.0
 	 */
 	private function convertFromBool(bool $default): string {
@@ -116,7 +111,6 @@ class Entry {
 
 	/**
 	 * @param array $default
-	 * @return string
 	 * @since 32.0.0
 	 */
 	private function convertFromArray(array $default): string {
@@ -154,7 +148,6 @@ class Entry {
 	 *
 	 * @param string|int|float|bool|array $entry
 	 *
-	 * @return string
 	 * @since 32.0.0
 	 * @psalm-suppress PossiblyInvalidCast arrays are managed pre-cast
 	 * @psalm-suppress RiskyCast
@@ -178,7 +171,6 @@ class Entry {
 	/**
 	 * returns definition
 	 *
-	 * @return string
 	 * @since 32.0.0
 	 */
 	public function getDefinition(): string {
@@ -188,7 +180,6 @@ class Entry {
 	/**
 	 * returns eventual note
 	 *
-	 * @return string
 	 * @since 32.0.0
 	 */
 	public function getNote(): string {

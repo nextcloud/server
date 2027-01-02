@@ -52,7 +52,6 @@ interface IAppManager {
 	 *
 	 * @param string $appId
 	 * @param bool $useCache
-	 * @return string
 	 * @since 14.0.0
 	 */
 	public function getAppVersion(string $appId, bool $useCache = true): string;
@@ -70,7 +69,6 @@ interface IAppManager {
 	 *
 	 * @param string $appId
 	 * @param bool $dark Enable to request a dark icon variant, default is a white icon
-	 * @return string|null
 	 * @since 29.0.0
 	 */
 	public function getAppIcon(string $appId, bool $dark = false): ?string;
@@ -181,7 +179,6 @@ interface IAppManager {
 	 * Get the web path for the given app.
 	 *
 	 * @param string $appId
-	 * @return string
 	 * @since 18.0.0
 	 * @throws AppPathNotFoundException
 	 */

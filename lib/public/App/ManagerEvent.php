@@ -64,7 +64,6 @@ class ManagerEvent extends Event {
 	}
 
 	/**
-	 * @return string
 	 * @since 9.0.0
 	 */
 	public function getAppID(): string {

@@ -20,7 +20,6 @@ use OCP\AppFramework\Attribute\Consumable;
 interface ICloudIdManager {
 	/**
 	 * @param string $cloudId
-	 * @return ICloudId
 	 * @throws \InvalidArgumentException
 	 *
 	 * @since 12.0.0
@@ -32,7 +31,6 @@ interface ICloudIdManager {
 	 *
 	 * @param string $user
 	 * @param string|null $remote (optional since 23.0.0 for local users)
-	 * @return ICloudId
 	 *
 	 * @since 12.0.0
 	 */
@@ -42,7 +40,6 @@ interface ICloudIdManager {
 	 * Check if the input is a correctly formatted cloud id
 	 *
 	 * @param string $cloudId
-	 * @return bool
 	 *
 	 * @since 12.0.0
 	 */
@@ -54,7 +51,6 @@ interface ICloudIdManager {
 	 * @param string $url
 	 * @param bool $httpsOnly
 	 *
-	 * @return string
 	 * @since 28.0.0
 	 * @since 30.0.0 - Optional parameter $httpsOnly was added
 	 */

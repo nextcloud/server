@@ -34,7 +34,6 @@ interface IOCMProvider extends JsonSerializable {
 	/**
 	 * is set as enabled ?
 	 *
-	 * @return bool
 	 * @since 28.0.0
 	 */
 	public function isEnabled(): bool;
@@ -52,7 +51,6 @@ interface IOCMProvider extends JsonSerializable {
 	/**
 	 * returns API version
 	 *
-	 * @return string
 	 * @since 28.0.0
 	 */
 	public function getApiVersion(): string;
@@ -84,14 +82,12 @@ interface IOCMProvider extends JsonSerializable {
 	/**
 	 * get configured endpoint
 	 *
-	 * @return string
 	 * @since 28.0.0
 	 */
 	public function getEndPoint(): string;
 
 	/**
 	 * create a new resource to later add it with {@see addResourceType()}
-	 * @return IOCMResource
 	 * @since 28.0.0
 	 */
 	public function createNewResourceType(): IOCMResource;
@@ -141,7 +137,6 @@ interface IOCMProvider extends JsonSerializable {
 	/**
 	 * get the provider name
 	 *
-	 * @return string
 	 * @since 33.0.0
 	 */
 	public function getProvider(): string;
@@ -149,7 +144,6 @@ interface IOCMProvider extends JsonSerializable {
 	/**
 	 * returns the invite accept dialog
 	 *
-	 * @return string
 	 * @since 33.0.0
 	 */
 	public function getInviteAcceptDialog(): string;
@@ -198,7 +192,6 @@ interface IOCMProvider extends JsonSerializable {
 	/**
 	 * get the token endpoint URL
 	 *
-	 * @return string
 	 * @since 33.0.0
 	 */
 	public function getTokenEndPoint(): string;
@@ -218,7 +211,6 @@ interface IOCMProvider extends JsonSerializable {
 	 * @param string $resourceName
 	 * @param string $protocol
 	 *
-	 * @return string
 	 * @throws OCMArgumentException
 	 * @since 28.0.0
 	 */

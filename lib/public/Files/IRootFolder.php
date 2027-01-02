@@ -59,7 +59,6 @@ interface IRootFolder extends Folder {
 	 * instead of pick the correct node out of the result.
 	 *
 	 * @param int $id
-	 * @return Node|null
 	 * @since 29.0.0
 	 */
 	public function getFirstNodeByIdInPath(int $id, string $path): ?Node;
@@ -76,7 +75,6 @@ interface IRootFolder extends Folder {
 	 *
 	 * @param ICacheEntry $cacheEntry
 	 * @param IMountPoint $mountPoint
-	 * @return Node
 	 * @since 28.0.0
 	 */
 	public function getNodeFromCacheEntryAndMount(ICacheEntry $cacheEntry, IMountPoint $mountPoint): INode;
@@ -87,7 +85,6 @@ interface IRootFolder extends Folder {
 	public function getMount(string $mountPoint): IMountPoint;
 
 	/**
-	 * @return string
 	 * @since 30.0.0
 	 */
 	public function getAppDataDirectoryName(): string;

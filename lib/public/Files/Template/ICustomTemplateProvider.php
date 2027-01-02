@@ -27,7 +27,6 @@ interface ICustomTemplateProvider {
 	 * Return the file for a given template id
 	 *
 	 * @param string $template identifier of the template
-	 * @return File
 	 * @since 21.0.0
 	 */
 	public function getCustomTemplate(string $template): File;

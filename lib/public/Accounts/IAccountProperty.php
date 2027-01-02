@@ -23,7 +23,6 @@ interface IAccountProperty extends \JsonSerializable {
 	 * @since 15.0.0
 	 *
 	 * @param string $value
-	 * @return IAccountProperty
 	 */
 	public function setValue(string $value): IAccountProperty;
 
@@ -34,7 +33,6 @@ interface IAccountProperty extends \JsonSerializable {
 	 *
 	 * @param string $scope
 	 * @psalm-param IAccountManager::SCOPE_* $scope
-	 * @return IAccountProperty
 	 * @throws InvalidArgumentException (since 22.0.0)
 	 */
 	public function setScope(string $scope): IAccountProperty;
@@ -45,7 +43,6 @@ interface IAccountProperty extends \JsonSerializable {
 	 * @since 15.0.0
 	 *
 	 * @param string $verified
-	 * @return IAccountProperty
 	 */
 	public function setVerified(string $verified): IAccountProperty;
 
@@ -53,8 +50,6 @@ interface IAccountProperty extends \JsonSerializable {
 	 * Get the name of a property
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	public function getName(): string;
 
@@ -62,8 +57,6 @@ interface IAccountProperty extends \JsonSerializable {
 	 * Get the value of a property
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	public function getValue(): string;
 
@@ -72,7 +65,6 @@ interface IAccountProperty extends \JsonSerializable {
 	 *
 	 * @since 15.0.0
 	 *
-	 * @return string
 	 * @psalm-return IAccountManager::SCOPE_*
 	 */
 	public function getScope(): string;
@@ -81,8 +73,6 @@ interface IAccountProperty extends \JsonSerializable {
 	 * Get the verification status of a property
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	public function getVerified(): string;
 
@@ -106,7 +96,6 @@ interface IAccountProperty extends \JsonSerializable {
 	 * @since 23.0.0
 	 *
 	 * @param string $verified must be one of the verification constants of IAccountManager
-	 * @return IAccountProperty
 	 * @throws InvalidArgumentException
 	 */
 	public function setLocallyVerified(string $verified): IAccountProperty;
@@ -115,8 +104,6 @@ interface IAccountProperty extends \JsonSerializable {
 	 * Get the instance-based verification status of a property
 	 *
 	 * @since 23.0.0
-	 *
-	 * @return string
 	 */
 	public function getLocallyVerified(): string;
 }

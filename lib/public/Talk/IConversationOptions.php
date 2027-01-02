@@ -16,7 +16,6 @@ interface IConversationOptions {
 	/**
 	 * Will the conversation be public?
 	 *
-	 * @return bool
 	 * @since 24.0.0
 	 */
 	public function isPublic(): bool;
@@ -50,7 +49,6 @@ interface IConversationOptions {
 	/**
 	 * Start date of the meeting
 	 *
-	 * @return ?\DateTimeInterface
 	 * @since 34.0.0
 	 * @since 33.0.3
 	 * @since 32.0.9
@@ -60,7 +58,6 @@ interface IConversationOptions {
 	/**
 	 * End date of the meeting
 	 *
-	 * @return ?\DateTimeInterface
 	 * @since 34.0.0
 	 * @since 33.0.3
 	 * @since 32.0.9

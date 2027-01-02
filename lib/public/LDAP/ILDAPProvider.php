@@ -47,7 +47,6 @@ interface ILDAPProvider {
 	/**
 	 * Convert a stored DN so it can be used as base parameter for LDAP queries.
 	 * @param string $dn the DN
-	 * @return string
 	 * @since 11.0.0
 	 */
 	public function DNasBaseParameter(string $dn): string;

@@ -80,7 +80,6 @@ interface IUserManager {
 	 *
 	 * @param string $uid
 	 * @param list<string> $excludeBackends A list of IUserBackend::getBackendName() that need to be excluded from the search.
-	 * @return bool
 	 * @since 8.0.0
 	 */
 	public function userExists(string $uid, array $excludeBackends = []): bool;
@@ -258,7 +257,6 @@ interface IUserManager {
 	 *
 	 * @param string $userId
 	 * @param ?string $displayName If the display name is known in advance you can provide it so it doesn't have to be fetched again
-	 * @return IUser
 	 * @since 33.0.0
 	 */
 	public function getExistingUser(string $userId, ?string $displayName = null): IUser;
@@ -283,7 +281,6 @@ interface IUserManager {
 	 * local account.
 	 *
 	 * @param \OCP\Federation\ICloudId $federatedUserId A cloud ID of the federated user
-	 * @return IUser
 	 * @since 35.0.0
 	 */
 	public function getFederatedUser(\OCP\Federation\ICloudId $cloudId): IUser;

@@ -232,7 +232,6 @@ interface ITable {
 	 * Returns a specific index by name of this table.
 	 *
 	 * @param non-empty-string $name The index name.
-	 * @return IIndex
 	 * @since 35.0.0
 	 */
 	public function getIndex(string $name): IIndex;

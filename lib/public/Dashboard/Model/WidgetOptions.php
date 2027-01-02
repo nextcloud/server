@@ -27,7 +27,6 @@ class WidgetOptions {
 	/**
 	 * Get the default set of options
 	 *
-	 * @return WidgetOptions
 	 * @since 25.0.0
 	 */
 	public static function getDefault(): WidgetOptions {
@@ -37,7 +36,6 @@ class WidgetOptions {
 	/**
 	 * Whether the clients should render icons for widget items as round icons
 	 *
-	 * @return bool
 	 * @since 25.0.0
 	 */
 	public function withRoundItemIcons(): bool {

@@ -19,7 +19,6 @@ interface ISetDisplayNameBackend {
 	/**
 	 * @param string $gid
 	 * @param string $displayName
-	 * @return bool
 	 * @since 18.0.0
 	 */
 	public function setDisplayName(string $gid, string $displayName): bool;

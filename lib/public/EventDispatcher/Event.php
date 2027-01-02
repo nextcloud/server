@@ -49,8 +49,6 @@ class Event implements StoppableEventInterface {
 	/**
 	 * Stops the propagation of the event to further event listeners
 	 *
-	 * @return void
-	 *
 	 * @since 22.0.0
 	 */
 	public function stopPropagation(): void {

@@ -179,7 +179,6 @@ abstract class Entity {
 
 	/**
 	 * @param string $methodName
-	 * @return bool
 	 * @since 18.0.0
 	 */
 	protected function isGetterForBoolProperty(string $methodName): bool {

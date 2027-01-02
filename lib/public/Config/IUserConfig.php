@@ -722,7 +722,6 @@ interface IUserConfig {
 	 * @param string $app id of the app
 	 * @param string $key config key
 	 *
-	 * @return array
 	 * @throws UnknownKeyException if config key is not known in database
 	 * @throws \InvalidArgumentException if $userId, $app or $key is invalid (too long, or empty string)
 	 *

@@ -162,7 +162,6 @@ interface IJobList {
 	 * in the last 6h
 	 *
 	 * @param class-string<IJob>|null $className
-	 * @return bool
 	 * @since 27.0.0
 	 */
 	public function hasReservedJob(?string $className): bool;

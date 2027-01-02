@@ -35,7 +35,6 @@ class BeforeMessageLoggedEvent extends Event {
 	/**
 	 * Get the level of the log item
 	 *
-	 * @return int
 	 * @since 28.0.0
 	 */
 	public function getLevel(): int {
@@ -45,7 +44,6 @@ class BeforeMessageLoggedEvent extends Event {
 	/**
 	 * Get the app context of the log item
 	 *
-	 * @return string
 	 * @since 28.0.0
 	 */
 	public function getApp(): string {
@@ -55,7 +53,6 @@ class BeforeMessageLoggedEvent extends Event {
 	/**
 	 * Get the message of the log item
 	 *
-	 * @return array
 	 * @since 28.0.0
 	 */
 	public function getMessage(): array {

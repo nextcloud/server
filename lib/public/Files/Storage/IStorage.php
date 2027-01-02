@@ -414,7 +414,6 @@ interface IStorage {
 	 * pass the user that we setup the mountpoint for along to the storage layer
 	 *
 	 * @param ?string $user Owner user id
-	 * @return void
 	 * @since 30.0.0
 	 */
 	public function setOwner(?string $user): void;

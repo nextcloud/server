@@ -17,21 +17,18 @@ namespace OCP\Mail;
 interface IAttachment {
 	/**
 	 * @param string $filename
-	 * @return IAttachment
 	 * @since 13.0.0
 	 */
 	public function setFilename(string $filename): IAttachment;
 
 	/**
 	 * @param string $contentType
-	 * @return IAttachment
 	 * @since 13.0.0
 	 */
 	public function setContentType(string $contentType): IAttachment;
 
 	/**
 	 * @param string $body
-	 * @return IAttachment
 	 * @since 13.0.0
 	 */
 	public function setBody(string $body): IAttachment;

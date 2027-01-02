@@ -75,7 +75,6 @@ enum EShapeType: int {
 	/**
 	 * @param mixed $value
 	 * @param ShapeEnumValue[] $enumValues
-	 * @return void
 	 * @throws ValidationException
 	 * @since 30.0.0
 	 */
@@ -93,7 +92,6 @@ enum EShapeType: int {
 
 	/**
 	 * @param mixed $value
-	 * @return void
 	 * @throws ValidationException
 	 * @since 30.0.0
 	 */
@@ -117,7 +115,6 @@ enum EShapeType: int {
 
 	/**
 	 * @param mixed $value
-	 * @return void
 	 * @throws Exception\ValidationException
 	 * @since 30.0.0
 	 */
@@ -186,7 +183,6 @@ enum EShapeType: int {
 
 	/**
 	 * @param mixed $value
-	 * @return void
 	 * @throws ValidationException
 	 * @since 30.0.0
 	 */
@@ -220,7 +216,6 @@ enum EShapeType: int {
 
 	/**
 	 * @param EShapeType $type
-	 * @return EShapeType
 	 * @since 30.0.0
 	 */
 	public static function getScalarType(EShapeType $type): EShapeType {
@@ -229,7 +224,6 @@ enum EShapeType: int {
 
 	/**
 	 * @param EShapeType $type
-	 * @return bool
 	 * @since 30.0.0
 	 */
 	public static function isFileType(EShapeType $type): bool {

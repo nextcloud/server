@@ -52,7 +52,6 @@ class SimpleMenuAction implements IMenuAction {
 	}
 
 	/**
-	 * @return string
 	 * @since 14.0.0
 	 */
 	#[\Override]
@@ -61,7 +60,6 @@ class SimpleMenuAction implements IMenuAction {
 	}
 
 	/**
-	 * @return string
 	 * @since 14.0.0
 	 */
 	#[\Override]
@@ -72,7 +70,6 @@ class SimpleMenuAction implements IMenuAction {
 	/**
 	 * The icon CSS class to use.
 	 *
-	 * @return string
 	 * @since 14.0.0
 	 */
 	public function getIcon(): string {
@@ -80,7 +77,6 @@ class SimpleMenuAction implements IMenuAction {
 	}
 
 	/**
-	 * @return string
 	 * @since 14.0.0
 	 */
 	#[\Override]
@@ -89,7 +85,6 @@ class SimpleMenuAction implements IMenuAction {
 	}
 
 	/**
-	 * @return int
 	 * @since 14.0.0
 	 */
 	#[\Override]
@@ -101,7 +96,6 @@ class SimpleMenuAction implements IMenuAction {
 	 * Custom render function.
 	 * The returned HTML must be wrapped within a listitem (`<li>...</li>`).
 	 * * If an empty string is returned, the default design is used (based on the label and link specified).
-	 * @return string
 	 * @since 14.0.0
 	 */
 	#[\Override]

@@ -277,7 +277,6 @@ interface ICache {
 	 * In the most basic case this is just comparing the storage id
 	 * but storage wrappers can add additional expressions to filter down things further
 	 *
-	 * @return ISearchOperator
 	 * @since 22.0.0
 	 */
 	public function getQueryFilterForStorage(): ISearchOperator;
@@ -293,7 +292,6 @@ interface ICache {
 	 * or permissions of the result.
 	 *
 	 * @param ICacheEntry $rawEntry
-	 * @return ICacheEntry|null
 	 * @since 22.0.0
 	 */
 	public function getCacheEntryFromSearchResult(ICacheEntry $rawEntry): ?ICacheEntry;

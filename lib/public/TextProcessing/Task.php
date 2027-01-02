@@ -77,7 +77,6 @@ final class Task implements \JsonSerializable {
 	/**
 	 * @psalm-param IProvider<T> $provider
 	 * @param IProvider $provider
-	 * @return string
 	 * @since 27.1.0
 	 */
 	public function visitProvider(IProvider $provider): string {
@@ -94,7 +93,6 @@ final class Task implements \JsonSerializable {
 	/**
 	 * @psalm-param IProvider<T> $provider
 	 * @param IProvider $provider
-	 * @return bool
 	 * @since 27.1.0
 	 */
 	public function canUseProvider(IProvider $provider): bool {
@@ -110,7 +108,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return string|null
 	 * @since 27.1.0
 	 */
 	final public function getOutput(): ?string {
@@ -142,7 +139,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return int|null
 	 * @since 27.1.0
 	 */
 	final public function getId(): ?int {
@@ -158,7 +154,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return string
 	 * @since 27.1.0
 	 */
 	final public function getInput(): string {
@@ -166,7 +161,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return string
 	 * @since 27.1.0
 	 */
 	final public function getAppId(): string {
@@ -174,7 +168,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return string
 	 * @since 27.1.0
 	 */
 	final public function getIdentifier(): string {
@@ -182,7 +175,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return string|null
 	 * @since 27.1.0
 	 */
 	final public function getUserId(): ?string {
@@ -210,7 +202,6 @@ final class Task implements \JsonSerializable {
 
 	/**
 	 * @param null|\DateTime $completionExpectedAt
-	 * @return void
 	 * @since 28.0.0
 	 */
 	final public function setCompletionExpectedAt(?\DateTime $completionExpectedAt): void {
@@ -218,7 +209,6 @@ final class Task implements \JsonSerializable {
 	}
 
 	/**
-	 * @return \DateTime|null
 	 * @since 28.0.0
 	 */
 	final public function getCompletionExpectedAt(): ?\DateTime {

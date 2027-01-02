@@ -83,7 +83,6 @@ interface INavigationManager {
 	 * @param NavigationEntry|callable():?NavigationEntry $entry If a menu entry (type = 'link') is added, you shall also set app to the app that
 	 *                                                           added the entry. The use of a closure is preferred, because it will avoid loading
 	 *                                                           the routing of your app, unless required.
-	 * @return void
 	 * @since 6.0.0
 	 */
 	public function add(array|callable $entry): void;
@@ -91,14 +90,12 @@ interface INavigationManager {
 	/**
 	 * Sets the current navigation entry of the currently running app
 	 * @param string $appId id of the app entry to activate (from added $entry)
-	 * @return void
 	 * @since 6.0.0
 	 */
 	public function setActiveEntry(string $appId): void;
 
 	/**
 	 * Get the current navigation entry of the currently running app
-	 * @return ?string
 	 * @since 20.0.0
 	 */
 	public function getActiveEntry(): ?string;

@@ -31,7 +31,6 @@ abstract class AMetadataEvent extends Event {
 	/**
 	 * returns related node
 	 *
-	 * @return Node
 	 * @since 28.0.0
 	 */
 	public function getNode(): Node {
@@ -42,7 +41,6 @@ abstract class AMetadataEvent extends Event {
 	 * returns metadata. if known, it already contains data from the database.
 	 * If the object is modified using its setters, changes are stored in database at the end of the event.
 	 *
-	 * @return IFilesMetadata
 	 * @since 28.0.0
 	 */
 	public function getMetadata(): IFilesMetadata {

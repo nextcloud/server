@@ -334,7 +334,6 @@ abstract class QBMapper {
 	/**
 	 * @param string $msg
 	 * @param IQueryBuilder $sql
-	 * @return string
 	 * @since 14.0.0
 	 */
 	private function buildDebugMessage(string $msg, IQueryBuilder $sql): string {

@@ -107,7 +107,6 @@ final class JrdResponse implements IResponse {
 	 *
 	 * @psalm-param array<string,(string|null)>|null $properties https://tools.ietf.org/html/rfc7033#section-4.4.4.5
 	 *
-	 * @return JrdResponse
 	 * @since 21.0.0
 	 */
 	public function addLink(string $rel,

@@ -38,14 +38,12 @@ interface ICalendar {
 
 	/**
 	 * In comparison to getKey() this function returns a human readable (maybe translated) name
-	 * @return null|string
 	 * @since 13.0.0
 	 */
 	public function getDisplayName(): ?string;
 
 	/**
 	 * Calendar color
-	 * @return null|string
 	 * @since 13.0.0
 	 */
 	public function getDisplayColor(): ?string;

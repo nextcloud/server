@@ -19,7 +19,6 @@ interface IRequestId {
 	 * The value is not guaranteed to be globally unique. If `mod_unique_id` is
 	 * installed, that value may be used by the implementation.
 	 *
-	 * @return string
 	 * @since 24.0.0
 	 */
 	public function getId(): string;

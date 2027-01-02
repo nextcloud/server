@@ -52,7 +52,6 @@ class LockedException extends \Exception {
 	}
 
 	/**
-	 * @return string
 	 * @since 8.1.0
 	 */
 	public function getPath(): string {
@@ -68,7 +67,6 @@ class LockedException extends \Exception {
 	}
 
 	/**
-	 * @return ?string
 	 * @since 32.0.0
 	 */
 	public function getReadablePath(): ?string {

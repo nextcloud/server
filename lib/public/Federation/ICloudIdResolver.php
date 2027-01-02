@@ -22,7 +22,6 @@ use OCP\AppFramework\Attribute\Implementable;
 interface ICloudIdResolver {
 	/**
 	 * @param string $cloudId
-	 * @return ICloudId
 	 * @throws \InvalidArgumentException
 	 *
 	 * @since 32.0.0
@@ -33,7 +32,6 @@ interface ICloudIdResolver {
 	 * Check if the input is a correctly formatted cloud id
 	 *
 	 * @param string $cloudId
-	 * @return bool
 	 *
 	 * @since 32.0.0
 	 */

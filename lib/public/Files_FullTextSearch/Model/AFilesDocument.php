@@ -36,8 +36,6 @@ abstract class AFilesDocument extends IndexDocument {
 	 * Returns the owner of the document/file.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	abstract public function getOwnerId(): string;
 
@@ -45,8 +43,6 @@ abstract class AFilesDocument extends IndexDocument {
 	 * Returns the current viewer of the document/file.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	abstract public function getViewerId(): string;
 
@@ -63,8 +59,6 @@ abstract class AFilesDocument extends IndexDocument {
 	 * Returns the mimetype of the document/file.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	abstract public function getMimetype(): string;
 
@@ -72,8 +66,6 @@ abstract class AFilesDocument extends IndexDocument {
 	 * Returns the path of the document/file.
 	 *
 	 * @since 15.0.0
-	 *
-	 * @return string
 	 */
 	abstract public function getPath(): string;
 }

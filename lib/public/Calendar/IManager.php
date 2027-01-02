@@ -136,7 +136,6 @@ interface IManager {
 	/**
 	 * Build a new query for searchForPrincipal
 	 *
-	 * @return ICalendarQuery
 	 * @since 23.0.0
 	 */
 	public function newQuery(string $principalUri) : ICalendarQuery;

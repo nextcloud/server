@@ -36,7 +36,6 @@ interface ISimpleFolder {
 	 * Check if a file with $name exists
 	 *
 	 * @param string $name
-	 * @return bool
 	 * @since 11.0.0
 	 */
 	public function fileExists(string $name): bool;

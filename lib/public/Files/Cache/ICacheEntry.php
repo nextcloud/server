@@ -159,7 +159,6 @@ interface ICacheEntry extends ArrayAccess {
 	 *
 	 * This might be different from the result of getSize
 	 *
-	 * @return int
 	 * @since 25.0.0
 	 */
 	public function getUnencryptedSize(): int;
@@ -167,7 +166,6 @@ interface ICacheEntry extends ArrayAccess {
 	/**
 	 * Get the file id of the parent folder
 	 *
-	 * @return int
 	 * @since 32.0.0
 	 */
 	public function getParentId(): int;

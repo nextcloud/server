@@ -30,7 +30,6 @@ interface IManager {
 	 *  - setSubject()
 	 *  - setObject()
 	 *
-	 * @return IEvent
 	 * @since 8.2.0
 	 */
 	public function generateEvent(): IEvent;
@@ -91,7 +90,6 @@ interface IManager {
 
 	/**
 	 * @param string $id
-	 * @return IFilter
 	 * @throws FilterNotFoundException when the filter was not found
 	 * @since 11.0.0
 	 * @since 30.0.0 throws {@see FilterNotFoundException} instead of \InvalidArgumentException
@@ -124,7 +122,6 @@ interface IManager {
 
 	/**
 	 * @param string $id
-	 * @return ActivitySettings
 	 * @throws SettingNotFoundException when the setting was not found
 	 * @since 11.0.0
 	 * @since 30.0.0 throws {@see SettingNotFoundException} instead of \InvalidArgumentException
@@ -140,7 +137,6 @@ interface IManager {
 	public function setFormattingObject(string $type, int|string $id): void;
 
 	/**
-	 * @return bool
 	 * @since 8.2.0
 	 */
 	public function isFormattingFilteredObject(): bool;
@@ -152,7 +148,6 @@ interface IManager {
 	public function setRequirePNG(bool $status): void;
 
 	/**
-	 * @return bool
 	 * @since 12.0.1
 	 */
 	public function getRequirePNG(): bool;
@@ -170,7 +165,6 @@ interface IManager {
 	 *
 	 * Either the user is logged in, or we try to get it from the token
 	 *
-	 * @return string
 	 * @throws \UnexpectedValueException If the token is invalid, does not exist or is not unique
 	 * @since 8.1.0
 	 */

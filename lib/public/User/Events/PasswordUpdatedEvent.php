@@ -43,7 +43,6 @@ class PasswordUpdatedEvent extends Event {
 	}
 
 	/**
-	 * @return IUser
 	 * @since 18.0.0
 	 */
 	public function getUser(): IUser {
@@ -58,7 +57,6 @@ class PasswordUpdatedEvent extends Event {
 	}
 
 	/**
-	 * @return string
 	 * @since 18.0.0
 	 */
 	public function getPassword(): string {
@@ -66,7 +64,6 @@ class PasswordUpdatedEvent extends Event {
 	}
 
 	/**
-	 * @return string|null
 	 * @since 18.0.0
 	 */
 	public function getRecoveryPassword(): ?string {

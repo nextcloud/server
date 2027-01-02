@@ -32,7 +32,6 @@ class FileCreatedFromTemplateEvent extends Event {
 	}
 
 	/**
-	 * @return File|null
 	 * @since 21.0.0
 	 */
 	public function getTemplate(): ?File {
@@ -40,7 +39,6 @@ class FileCreatedFromTemplateEvent extends Event {
 	}
 
 	/**
-	 * @return array
 	 * @since 30.0.0
 	 */
 	public function getTemplateFields(): array {
@@ -48,7 +46,6 @@ class FileCreatedFromTemplateEvent extends Event {
 	}
 
 	/**
-	 * @return File
 	 * @since 21.0.0
 	 */
 	public function getTarget(): File {

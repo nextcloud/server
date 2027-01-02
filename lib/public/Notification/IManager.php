@@ -35,13 +35,11 @@ interface IManager extends IApp, IPreloadableNotifier {
 	public function getNotifiers(): array;
 
 	/**
-	 * @return INotification
 	 * @since 9.0.0
 	 */
 	public function createNotification(): INotification;
 
 	/**
-	 * @return bool
 	 * @since 9.0.0
 	 */
 	public function hasNotifiers(): bool;
@@ -53,7 +51,6 @@ interface IManager extends IApp, IPreloadableNotifier {
 	public function setPreparingPushNotification(bool $preparingPushNotification): void;
 
 	/**
-	 * @return bool
 	 * @since 14.0.0
 	 */
 	public function isPreparingPushNotification(): bool;
@@ -68,7 +65,6 @@ interface IManager extends IApp, IPreloadableNotifier {
 	 *
 	 * The calling app should only "flush" when it got returned true on the defer call,
 	 * otherwise another app is deferring the sending already.
-	 * @return bool
 	 * @since 20.0.0
 	 */
 	public function defer(): bool;

@@ -44,7 +44,6 @@ class TableMigrationAttribute extends MigrationAttribute {
 	}
 
 	/**
-	 * @return array
 	 * @since 30.0.0
 	 */
 	public function getColumns(): array {
@@ -65,7 +64,6 @@ class TableMigrationAttribute extends MigrationAttribute {
 	}
 
 	/**
-	 * @return array
 	 * @since 30.0.0
 	 */
 	#[\Override]

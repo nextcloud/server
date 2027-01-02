@@ -112,7 +112,6 @@ class EmptyFeaturePolicy {
 	/**
 	 * Get the generated Feature-Policy as a string
 	 *
-	 * @return string
 	 * @since 17.0.0
 	 */
 	public function buildPolicy(): string {

@@ -121,7 +121,6 @@ interface IUserMountCache {
 	 *
 	 * @param IUser $user
 	 * @param string $path
-	 * @return ICachedMountInfo
 	 * @throws NotFoundException
 	 * @since 24.0.0
 	 */

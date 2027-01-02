@@ -21,7 +21,6 @@ interface ILexicon {
 	 * Define the expected behavior when using config
 	 * keys not set within your application config lexicon.
 	 *
-	 * @return Strictness
 	 * @since 32.0.0
 	 *@see Strictness
 	 */

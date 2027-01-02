@@ -35,7 +35,6 @@ class AbstractCacheEvent extends Event implements ICacheEvent {
 	}
 
 	/**
-	 * @return IStorage
 	 * @since 22.0.0
 	 */
 	#[\Override]
@@ -44,7 +43,6 @@ class AbstractCacheEvent extends Event implements ICacheEvent {
 	}
 
 	/**
-	 * @return string
 	 * @since 22.0.0
 	 */
 	#[\Override]
@@ -62,7 +60,6 @@ class AbstractCacheEvent extends Event implements ICacheEvent {
 	}
 
 	/**
-	 * @return int
 	 * @since 22.0.0
 	 */
 	#[\Override]
@@ -71,7 +68,6 @@ class AbstractCacheEvent extends Event implements ICacheEvent {
 	}
 
 	/**
-	 * @return int
 	 * @since 22.0.0
 	 */
 	#[\Override]

@@ -35,7 +35,6 @@ class FileCacheUpdated extends Event {
 	}
 
 	/**
-	 * @return IStorage
 	 * @since 18.0.0
 	 */
 	public function getStorage(): IStorage {
@@ -43,7 +42,6 @@ class FileCacheUpdated extends Event {
 	}
 
 	/**
-	 * @return string
 	 * @since 18.0.0
 	 */
 	public function getPath(): string {

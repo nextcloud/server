@@ -33,7 +33,6 @@ interface IGroup {
 	 * Set the group display name
 	 *
 	 * @param string $displayName
-	 * @return bool
 	 * @since 18.0.0
 	 */
 	public function setDisplayName(string $displayName): bool;
@@ -51,7 +50,6 @@ interface IGroup {
 	 *
 	 * @param IUser $user
 	 *
-	 * @return bool
 	 * @since 8.0.0
 	 */
 	public function inGroup(IUser $user): bool;
@@ -90,7 +88,6 @@ interface IGroup {
 	 * returns the number of users matching the search string
 	 *
 	 * @param string $search
-	 * @return int|bool
 	 * @since 8.0.0
 	 */
 	public function count(string $search = ''): int|bool;
@@ -98,7 +95,6 @@ interface IGroup {
 	/**
 	 * returns the number of disabled users
 	 *
-	 * @return int|bool
 	 * @since 14.0.0
 	 */
 	public function countDisabled(): int|bool;
@@ -126,25 +122,21 @@ interface IGroup {
 	/**
 	 * Delete the group
 	 *
-	 * @return bool
 	 * @since 8.0.0
 	 */
 	public function delete(): bool;
 
 	/**
-	 * @return bool
 	 * @since 14.0.0
 	 */
 	public function canRemoveUser(): bool;
 
 	/**
-	 * @return bool
 	 * @since 14.0.0
 	 */
 	public function canAddUser(): bool;
 
 	/**
-	 * @return bool
 	 * @since 16.0.0
 	 */
 	public function hideFromCollaboration(): bool;

@@ -20,8 +20,6 @@ interface IProvider {
 	 * Get unique identifier of this 2FA provider
 	 *
 	 * @since 9.1.0
-	 *
-	 * @return string
 	 */
 	public function getId(): string;
 
@@ -31,8 +29,6 @@ interface IProvider {
 	 * Example: "Email"
 	 *
 	 * @since 9.1.0
-	 *
-	 * @return string
 	 */
 	public function getDisplayName(): string;
 
@@ -42,8 +38,6 @@ interface IProvider {
 	 * Example: "Get a token via e-mail"
 	 *
 	 * @since 9.1.0
-	 *
-	 * @return string
 	 */
 	public function getDescription(): string;
 
@@ -62,7 +56,6 @@ interface IProvider {
 	 *
 	 * @param IUser $user
 	 * @param string $challenge
-	 * @return bool
 	 */
 	public function verifyChallenge(IUser $user, string $challenge): bool;
 
@@ -72,7 +65,6 @@ interface IProvider {
 	 * @since 9.1.0
 	 *
 	 * @param IUser $user
-	 * @return bool
 	 */
 	public function isTwoFactorAuthEnabledForUser(IUser $user): bool;
 }

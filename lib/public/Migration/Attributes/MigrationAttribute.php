@@ -39,7 +39,6 @@ class MigrationAttribute implements JsonSerializable {
 	}
 
 	/**
-	 * @return string
 	 * @since 30.0.0
 	 */
 	public function getTable(): string {
@@ -58,7 +57,6 @@ class MigrationAttribute implements JsonSerializable {
 	}
 
 	/**
-	 * @return string
 	 * @since 30.0.0
 	 */
 	public function getDescription(): string {
@@ -77,7 +75,6 @@ class MigrationAttribute implements JsonSerializable {
 	}
 
 	/**
-	 * @return array
 	 * @since 30.0.0
 	 */
 	public function getNotes(): array {
@@ -85,7 +82,6 @@ class MigrationAttribute implements JsonSerializable {
 	}
 
 	/**
-	 * @return string
 	 * @since 30.0.0
 	 */
 	public function definition(): string {
@@ -95,7 +91,6 @@ class MigrationAttribute implements JsonSerializable {
 	/**
 	 * @param array $data
 	 *
-	 * @return self
 	 * @since 30.0.0
 	 */
 	public function import(array $data): self {
@@ -104,7 +99,6 @@ class MigrationAttribute implements JsonSerializable {
 	}
 
 	/**
-	 * @return array
 	 * @since 30.0.0
 	 */
 	#[\Override]

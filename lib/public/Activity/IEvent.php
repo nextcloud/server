@@ -106,7 +106,6 @@ interface IEvent {
 	public function setParsedSubject(string $subject): self;
 
 	/**
-	 * @return string
 	 * @since 11.0.0
 	 */
 	public function getParsedSubject(): string;
@@ -130,7 +129,6 @@ interface IEvent {
 	public function setRichSubject(string $subject, array $parameters = []): self;
 
 	/**
-	 * @return string
 	 * @since 11.0.0
 	 */
 	public function getRichSubject(): string;
@@ -172,7 +170,6 @@ interface IEvent {
 	public function setParsedMessage(string $message): self;
 
 	/**
-	 * @return string
 	 * @since 11.0.0
 	 */
 	public function getParsedMessage(): string;
@@ -196,7 +193,6 @@ interface IEvent {
 	public function setRichMessage(string $message, array $parameters = []): self;
 
 	/**
-	 * @return string
 	 * @since 11.0.0
 	 */
 	public function getRichMessage(): string;
@@ -232,79 +228,66 @@ interface IEvent {
 	public function setLink(string $link): self;
 
 	/**
-	 * @return string
 	 * @since 8.2.0
 	 */
 	public function getApp(): string;
 
 	/**
-	 * @return string
 	 * @since 8.2.0
 	 */
 	public function getType(): string;
 
 	/**
-	 * @return string
 	 * @since 8.2.0
 	 */
 	public function getAffectedUser(): string;
 
 	/**
-	 * @return string
 	 * @since 8.2.0
 	 */
 	public function getAuthor(): string;
 
 	/**
-	 * @return int
 	 * @since 8.2.0
 	 */
 	public function getTimestamp(): int;
 
 	/**
-	 * @return string
 	 * @since 8.2.0
 	 */
 	public function getSubject(): string;
 
 	/**
-	 * @return array
 	 * @since 8.2.0
 	 */
 	public function getSubjectParameters(): array;
 
 	/**
-	 * @return string
 	 * @since 8.2.0
 	 */
 	public function getMessage(): string;
 
 	/**
-	 * @return array
 	 * @since 8.2.0
 	 */
 	public function getMessageParameters(): array;
 
 	/**
-	 * @return string
 	 * @since 8.2.0
 	 */
 	public function getObjectType(): string;
 
 	/**
-	 * @return string|int
 	 * @since 8.2.0
 	 */
 	public function getObjectId(): string|int;
 
 	/**
-	 * @return string
 	 * @since 8.2.0
 	 */
 	public function getObjectName(): string;
 
 	/**
-	 * @return string
 	 * @since 8.2.0
 	 */
 	public function getLink(): string;
@@ -327,7 +310,6 @@ interface IEvent {
 	 *
 	 * It's automatically color inverted by clients when needed
 	 *
-	 * @return string
 	 * @since 11.0.0
 	 */
 	public function getIcon(): string;
@@ -346,13 +328,11 @@ interface IEvent {
 	public function getChildEvent();
 
 	/**
-	 * @return bool
 	 * @since 11.0.0
 	 */
 	public function isValid(): bool;
 
 	/**
-	 * @return bool
 	 * @since 11.0.0
 	 */
 	public function isValidParsed(): bool;
@@ -371,7 +351,6 @@ interface IEvent {
 	/**
 	 * Whether a notification should be automatically generated for this activity.
 	 *
-	 * @return bool
 	 * @since 20.0.0
 	 */
 	public function getGenerateNotification(): bool;

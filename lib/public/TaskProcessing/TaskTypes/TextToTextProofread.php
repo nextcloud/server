@@ -55,7 +55,6 @@ class TextToTextProofread implements ITaskType {
 	}
 
 	/**
-	 * @return string
 	 * @since 31.0.0
 	 */
 	#[\Override]
