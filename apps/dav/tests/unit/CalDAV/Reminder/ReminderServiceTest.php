@@ -562,6 +562,183 @@ EOD;
 		$this->reminderService->onCalendarObjectCreate($objectData);
 	}
 
+	private const string CUSTOM_VTIMEZONE_ICS = <<<ICS
+BEGIN:VTIMEZONE
+TZID:Customized Time Zone
+BEGIN:STANDARD
+DTSTART:16011028T040000
+RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10
+TZOFFSETFROM:+0300
+TZOFFSETTO:+0200
+END:STANDARD
+BEGIN:DAYLIGHT
+DTSTART:16010325T030000
+RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=3
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0300
+END:DAYLIGHT
+END:VTIMEZONE
+ICS;
+
+	public static function provideAlarmTimeZones(): array {
+		$cases = [
+			'UTC start' => ['DTSTART:20230204T090000Z', 'TRIGGER:-PT1H', '2023-02-04T08:00:00Z'],
+			'UTC TZID' => ['DTSTART;TZID=UTC:20230204T090000', 'TRIGGER:-PT1H', '2023-02-04T08:00:00Z'],
+			'Etc/UTC TZID' => ['DTSTART;TZID=Etc/UTC:20230204T090000', 'TRIGGER:-PT1H', '2023-02-04T08:00:00Z'],
+			'UTC end' => ["DTSTART:20230204T090000Z\nDTEND:20230204T100000Z", 'TRIGGER;RELATED=END:-PT1H', '2023-02-04T09:00:00Z'],
+			'UTC duration' => ["DTSTART:20230204T090000Z\nDURATION:PT2H", 'TRIGGER;RELATED=END:-PT1H', '2023-02-04T10:00:00Z'],
+			'absolute UTC trigger' => ['DTSTART:20230204T090000', 'TRIGGER;VALUE=DATE-TIME:20230204T080000Z', '2023-02-04T08:00:00Z'],
+			'floating start' => ['DTSTART:20230204T090000', 'TRIGGER:-PT1H', '2023-02-04T19:00:00Z'],
+			'floating end' => ["DTSTART:20230204T090000\nDTEND:20230204T100000", 'TRIGGER;RELATED=END:-PT1H', '2023-02-04T20:00:00Z'],
+			'UTC start floating end' => ["DTSTART:20230204T090000Z\nDTEND:20230204T100000", 'TRIGGER;RELATED=END:-PT1H', '2023-02-04T20:00:00Z'],
+			'floating start UTC end' => ["DTSTART:20230204T090000\nDTEND:20230204T100000Z", 'TRIGGER;RELATED=END:-PT1H', '2023-02-04T09:00:00Z'],
+			'floating duration' => ["DTSTART:20230204T090000\nDURATION:PT2H", 'TRIGGER;RELATED=END:-PT1H', '2023-02-04T21:00:00Z'],
+			'all-day start' => ['DTSTART;VALUE=DATE:20230204', 'TRIGGER:-PT1H', '2023-02-04T10:00:00Z'],
+			'explicit event timezone' => ['DTSTART;TZID=Europe/Vienna:20230204T090000', 'TRIGGER:-PT1H', '2023-02-04T07:00:00Z'],
+			'Windows event timezone' => ['DTSTART;TZID=Belarus Standard Time:20230204T090000', 'TRIGGER:-PT1H', '2023-02-04T05:00:00Z'],
+			'expired UTC alarm' => ['DTSTART:20230204T090000Z', 'TRIGGER:-PT1H', null, '2023-02-04T08:30:00Z'],
+			'floating recurrence exception' => ["DTSTART:20230204T090000\nRECURRENCE-ID:20230204T090000",
+				'TRIGGER:-PT1H', '2023-02-04T19:00:00Z', '2023-02-04T10:00:00Z', true],
+			'expired floating master' => ['DTSTART:20230204T090000', 'TRIGGER:-PT1H',
+				null, '2023-02-04T07:00:00Z', false, 'Europe/Helsinki'],
+			'expired floating exception' => ["DTSTART:20230204T090000\nRECURRENCE-ID:20230204T090000",
+				'TRIGGER:-PT1H', null, '2023-02-04T07:00:00Z', true, 'Europe/Helsinki'],
+			'expired UTC exception' => ["DTSTART:20230204T090000Z\nRECURRENCE-ID:20230204T090000Z",
+				'TRIGGER:-PT1H', null, '2023-02-04T08:30:00Z', true],
+		];
+		foreach (['Europe/Kiev', 'Customized Time Zone', 'Unresolvable Time Zone'] as $timeZone) {
+			$cases[$timeZone] = ["DTSTART;TZID=$timeZone:20230204T090000", 'TRIGGER:-PT1H',
+				'2023-02-04T06:00:00Z', '2023-02-03T00:00:00Z', false, 'Europe/Helsinki',
+				$timeZone === 'Customized Time Zone' ? self::CUSTOM_VTIMEZONE_ICS : ''];
+		}
+		return $cases;
+	}
+
+	#[DataProvider('provideAlarmTimeZones')]
+	public function testOnCalendarObjectCreatePreservesExplicitAlarmTimeZone(
+		string $eventTimes,
+		string $trigger,
+		?string $expectedTime,
+		string $now = '2023-02-03T00:00:00Z',
+		bool $isException = false,
+		string $calendarTimeZone = 'Pacific/Pago_Pago',
+		string $timeZones = '',
+	): void {
+		$calendarData = <<<ICS
+BEGIN:VCALENDAR
+VERSION:2.0
+$timeZones
+BEGIN:VEVENT
+UID:timezone-test
+$eventTimes
+BEGIN:VALARM
+ACTION:DISPLAY
+$trigger
+END:VALARM
+END:VEVENT
+END:VCALENDAR
+ICS;
+		$this->caldavBackend->method('getCalendarById')->willReturn([
+			'{urn:ietf:params:xml:ns:caldav}calendar-timezone' => "BEGIN:VCALENDAR\nBEGIN:VTIMEZONE\nTZID:$calendarTimeZone\nEND:VTIMEZONE\nEND:VCALENDAR",
+		]);
+		$this->timeFactory->method('getDateTime')->willReturn(new DateTime($now));
+		if ($expectedTime === null) {
+			$this->backend->expects(self::never())->method('insertReminder');
+		} else {
+			$this->backend->expects(self::once())
+				->method('insertReminder')
+				->with(1337, 42, 'timezone-test', $isException, self::anything(), $isException,
+					self::anything(), self::anything(), 'DISPLAY', !str_contains($trigger, 'VALUE=DATE-TIME'),
+					(new DateTime($expectedTime))->getTimestamp(), false)
+				->willReturn(1);
+		}
+
+		$this->reminderService->onCalendarObjectCreate([
+			'calendardata' => $calendarData,
+			'id' => '42',
+			'calendarid' => '1337',
+			'component' => 'vevent',
+		]);
+	}
+
+	public static function provideRecurringAlarmTimeZones(): array {
+		return [
+			'floating occurrence' => ['DTSTART:20230203T090000', '2023-02-04T10:00:00Z',
+				'2023-02-03T19:00:00Z', '2023-02-04T19:00:00Z'],
+			'UTC occurrence' => ['DTSTART:20230203T090000Z', '2023-02-04T07:00:00Z',
+				'2023-02-03T08:00:00Z', '2023-02-04T08:00:00Z'],
+			'expired UTC occurrence' => ['DTSTART:20230203T090000Z', '2023-02-04T10:00:00Z',
+				'2023-02-03T08:00:00Z', '2023-02-05T08:00:00Z'],
+			'explicit event timezone' => ['DTSTART;TZID=Europe/Vienna:20230203T090000', '2023-02-04T06:00:00Z',
+				'2023-02-03T07:00:00Z', '2023-02-04T07:00:00Z'],
+			'unresolved timezone' => ['DTSTART;TZID=Unresolvable Time Zone:20230203T090000', '2023-02-04T10:00:00Z',
+				'2023-02-03T19:00:00Z', '2023-02-04T19:00:00Z'],
+			'custom timezone' => ['DTSTART;TZID=Customized Time Zone:20230203T090000', '2023-02-04T10:00:00Z',
+				'2023-02-03T19:00:00Z', '2023-02-04T19:00:00Z', self::CUSTOM_VTIMEZONE_ICS],
+		];
+	}
+
+	#[DataProvider('provideRecurringAlarmTimeZones')]
+	public function testProcessRemindersPreservesRecurringAlarmTimeZone(
+		string $eventStart,
+		string $now,
+		string $firstReminder,
+		string $nextReminder,
+		string $timeZones = '',
+	): void {
+		$calendarData = <<<ICS
+BEGIN:VCALENDAR
+VERSION:2.0
+$timeZones
+BEGIN:VEVENT
+UID:timezone-test
+$eventStart
+RRULE:FREQ=DAILY;COUNT=3
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-PT1H
+END:VALARM
+END:VEVENT
+END:VCALENDAR
+ICS;
+		$this->caldavBackend->method('getCalendarById')->willReturn([
+			'{urn:ietf:params:xml:ns:caldav}calendar-timezone' => self::PAGO_PAGO_VTIMEZONE_ICS,
+		]);
+		$this->timeFactory->method('getDateTime')->willReturnOnConsecutiveCalls(
+			new DateTime('2023-02-02T00:00:00Z'),
+			new DateTime($now),
+		);
+		$reminder = [];
+		$expectedDates = [
+			(new DateTime($firstReminder))->getTimestamp(),
+			(new DateTime($nextReminder))->getTimestamp(),
+		];
+		$this->backend->expects(self::exactly(2))->method('insertReminder')
+			->willReturnCallback(function (...$values) use (&$reminder, &$expectedDates): int {
+				$reminder = array_combine([
+					'calendar_id', 'object_id', 'uid', 'is_recurring', 'recurrence_id',
+					'is_recurrence_exception', 'event_hash', 'alarm_hash', 'type',
+					'is_relative', 'notification_date', 'is_repeat_based',
+				], $values);
+				self::assertSame(array_shift($expectedDates), $reminder['notification_date']);
+				return 1;
+			});
+		$this->backend->method('getRemindersToProcess')
+			->willReturnCallback(function () use (&$reminder, $calendarData): array {
+				return [$reminder + ['id' => 1, 'calendardata' => $calendarData]];
+			});
+		$this->backend->expects(self::once())->method('removeReminder')->with(1);
+		$this->notificationProviderManager->method('hasProvider')->willReturn(false);
+
+		$this->reminderService->onCalendarObjectCreate([
+			'calendardata' => $calendarData,
+			'id' => '42',
+			'calendarid' => '1337',
+			'component' => 'vevent',
+		]);
+		$this->reminderService->processReminders();
+	}
+
 	public function testOnCalendarObjectCreateWithEventTimezoneAndCalendarTimezone():void {
 		$objectData = [
 			'calendardata' => self::CALENDAR_DATA_ONE_TIME,
