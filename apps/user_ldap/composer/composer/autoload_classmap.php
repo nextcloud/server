@@ -81,6 +81,8 @@ return array(
     'OCA\\User_LDAP\\Migration\\Version1141Date20220323143801' => $baseDir . '/../lib/Migration/Version1141Date20220323143801.php',
     'OCA\\User_LDAP\\Migration\\Version1190Date20230706134108' => $baseDir . '/../lib/Migration/Version1190Date20230706134108.php',
     'OCA\\User_LDAP\\Migration\\Version1190Date20230706134109' => $baseDir . '/../lib/Migration/Version1190Date20230706134109.php',
+    'OCA\\User_LDAP\\Migration\\Version3000Date20261209120000' => $baseDir . '/../lib/Migration/Version3000Date20261209120000.php',
+    'OCA\\User_LDAP\\Migration\\Version3000Date20261209120001' => $baseDir . '/../lib/Migration/Version3000Date20261209120001.php',
     'OCA\\User_LDAP\\Notification\\Notifier' => $baseDir . '/../lib/Notification/Notifier.php',
     'OCA\\User_LDAP\\PagedResults\\TLinkId' => $baseDir . '/../lib/PagedResults/TLinkId.php',
     'OCA\\User_LDAP\\Proxy' => $baseDir . '/../lib/Proxy.php',
