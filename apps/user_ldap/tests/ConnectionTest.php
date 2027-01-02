@@ -171,6 +171,65 @@ class ConnectionTest extends \Test\TestCase {
 		$this->connection->init();
 	}
 
+	public static function forcedBackupServerProvider(): array {
+		return [
+			'main server disabled, backup host set' => [true, false, 'ldap://fallback.ldap', 'ldap://fallback.ldap'],
+			'main server disabled, no backup host' => [true, false, '', 'ldap://nixda.ldap'],
+			'cached override, no backup host' => [false, true, '', 'ldap://nixda.ldap'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'forcedBackupServerProvider')]
+	public function testForcedBackupServer(bool $overrideMainServer, bool $cachedOverride, string $backupHost, string $expectedHost): void {
+		// background: The backup server can only be forced if one is configured,
+		// otherwise the main server has to be used.
+
+		$config = [
+			'ldapConfigurationActive' => true,
+			'ldapHost' => 'ldap://nixda.ldap',
+			'ldapPort' => 389,
+			'ldapBackupHost' => $backupHost,
+			'ldapBackupPort' => 389,
+			'ldapOverrideMainServer' => $overrideMainServer,
+			'ldapAgentName' => 'uid=agent',
+			'ldapAgentPassword' => 'SuchASecret'
+		];
+
+		$this->connection->setIgnoreValidation(true);
+		$this->connection->setConfiguration($config);
+
+		$this->ldap->expects($this->any())
+			->method('isResource')
+			->willReturn(true);
+
+		$this->ldap->expects($this->any())
+			->method('setOption')
+			->willReturn(true);
+
+		$this->ldap->expects($this->once())
+			->method('connect')
+			->with($expectedHost)
+			->willReturn(ldap_connect('ldap://example.com'));
+
+		$this->ldap->expects($this->any())
+			->method('errno')
+			->willReturn(0);
+
+		$this->connection->expects($this->any())
+			->method('getFromCache')
+			->with('overrideMainServer')
+			->willReturn($cachedOverride);
+
+		$this->connection->expects($this->never())
+			->method('writeToCache');
+
+		$this->ldap->expects($this->once())
+			->method('bind')
+			->willReturn(true);
+
+		$this->connection->init();
+	}
+
 	public function testBindWithInvalidCredentials(): void {
 		// background: Bind with invalid credentials should return false
 		// and not throw a ServerNotAvailableException.
@@ -261,6 +320,38 @@ class ConnectionTest extends \Test\TestCase {
 
 		$this->expectException(ServerNotAvailableException::class);
 		$this->expectExceptionMessage('Start TLS failed, when connecting to LDAP host ' . $host . '.');
+
+		$this->connection->init();
+	}
+
+	public function testConnectWithoutHost(): void {
+		// background: Without a host there is nothing to connect to,
+		// a ServerNotAvailableException should be thrown.
+
+		$config = [
+			'ldapConfigurationActive' => true,
+			'ldapHost' => '',
+			'ldapPort' => 389,
+			'ldapBackupHost' => '',
+			'ldapAgentName' => 'user',
+			'ldapAgentPassword' => 'password'
+		];
+
+		$this->connection->setIgnoreValidation(true);
+		$this->connection->setConfiguration($config);
+
+		$this->ldap->expects($this->any())
+			->method('isResource')
+			->willReturn(true);
+
+		$this->ldap->expects($this->never())
+			->method('connect');
+
+		$this->ldap->expects($this->never())
+			->method('bind');
+
+		$this->expectException(ServerNotAvailableException::class);
+		$this->expectExceptionMessage('No LDAP host given');
 
 		$this->connection->init();
 	}

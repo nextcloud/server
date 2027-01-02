@@ -618,7 +618,7 @@ class Connection extends LDAPUtility {
 			$hasBackgroundHost = (trim($this->configuration->ldapBackgroundHost ?? '') !== '');
 			$useBackgroundHost = (\OC::$CLI && $hasBackgroundHost);
 			$overrideCacheKey = ($useBackgroundHost ? 'overrideBackgroundServer' : 'overrideMainServer');
-			$forceBackupHost = ($this->configuration->ldapOverrideMainServer || $this->getFromCache($overrideCacheKey));
+			$forceBackupHost = $hasBackupHost && ($this->configuration->ldapOverrideMainServer || $this->getFromCache($overrideCacheKey));
 			$bindStatus = false;
 			if (!$forceBackupHost) {
 				try {
@@ -667,9 +667,9 @@ class Connection extends LDAPUtility {
 	 * @param string $port
 	 * @throws ServerNotAvailableException
 	 */
-	private function doConnect($host, $port): bool {
+	private function doConnect($host, $port): void {
 		if ($host === '') {
-			return false;
+			throw new ServerNotAvailableException('No LDAP host given');
 		}
 
 		if ($this->configuration->turnOffCertCheck) {
@@ -711,8 +711,6 @@ class Connection extends LDAPUtility {
 				throw new ServerNotAvailableException('Start TLS failed, when connecting to LDAP host ' . $host . '.');
 			}
 		}
-
-		return true;
 	}
 
 	/**
