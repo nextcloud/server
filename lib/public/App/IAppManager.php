@@ -262,13 +262,13 @@ interface IAppManager {
 
 	/**
 	 * @param \OCP\IGroup $group
-	 * @return String[]
+	 * @return string[]
 	 * @since 17.0.0
 	 */
 	public function getEnabledAppsForGroup(IGroup $group): array;
 
 	/**
-	 * @param String $appId
+	 * @param string $appId
 	 * @return string[]
 	 * @since 17.0.0
 	 */

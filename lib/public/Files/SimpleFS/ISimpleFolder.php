@@ -82,9 +82,9 @@ interface ISimpleFolder {
 	public function getFolder(string $name): ISimpleFolder;
 
 	/**
-	 * Creates a new folder with $name in the current folder
+	 * Creates a new folder with $path in the current folder
 	 *
-	 * @param string|resource|null $content @since 19.0.0
+	 * @param string $path name of the new folder
 	 * @throws NotPermittedException
 	 * @since 25.0.0
 	 */

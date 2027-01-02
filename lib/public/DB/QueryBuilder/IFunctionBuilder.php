@@ -28,7 +28,7 @@ interface IFunctionBuilder {
 	 * Combines two input strings
 	 *
 	 * @param string|ILiteral|IParameter|IQueryFunction $x Expressions or literal strings
-	 * @param string|ILiteral|IParameter|IQueryFunction ...$exprs Expressions or literal strings
+	 * @param string|ILiteral|IParameter|IQueryFunction ...$expr Expressions or literal strings
 	 *
 	 * @return IQueryFunction
 	 * @since 12.0.0

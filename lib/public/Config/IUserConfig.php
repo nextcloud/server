@@ -480,8 +480,8 @@ interface IUserConfig {
 	 * @param string $app id of the app
 	 * @param string $key config key
 	 * @param string $value config value
-	 * @param bool $sensitive if TRUE value will be hidden when listing config values.
 	 * @param bool $lazy set config as lazy loaded
+	 * @param int $flags bitflag of the FLAG_* constants, e.g. {@see self::FLAG_SENSITIVE}
 	 *
 	 * @return bool TRUE if value was different, therefor updated in database
 	 * @throws \InvalidArgumentException if $userId, $app or $key is invalid (too long, or empty string)
@@ -513,8 +513,8 @@ interface IUserConfig {
 	 * @param string $app id of the app
 	 * @param string $key config key
 	 * @param int $value config value
-	 * @param bool $sensitive if TRUE value will be hidden when listing config values.
 	 * @param bool $lazy set config as lazy loaded
+	 * @param int $flags bitflag of the FLAG_* constants, e.g. {@see self::FLAG_SENSITIVE}
 	 *
 	 * @return bool TRUE if value was different, therefor updated in database
 	 * @throws \InvalidArgumentException if $userId, $app or $key is invalid (too long, or empty string)
@@ -541,8 +541,8 @@ interface IUserConfig {
 	 * @param string $app id of the app
 	 * @param string $key config key
 	 * @param float $value config value
-	 * @param bool $sensitive if TRUE value will be hidden when listing config values.
 	 * @param bool $lazy set config as lazy loaded
+	 * @param int $flags bitflag of the FLAG_* constants, e.g. {@see self::FLAG_SENSITIVE}
 	 *
 	 * @return bool TRUE if value was different, therefor updated in database
 	 * @throws \InvalidArgumentException if $userId, $app or $key is invalid (too long, or empty string)
@@ -596,8 +596,8 @@ interface IUserConfig {
 	 * @param string $app id of the app
 	 * @param string $key config key
 	 * @param array $value config value
-	 * @param bool $sensitive if TRUE value will be hidden when listing config values.
 	 * @param bool $lazy set config as lazy loaded
+	 * @param int $flags bitflag of the FLAG_* constants, e.g. {@see self::FLAG_SENSITIVE}
 	 *
 	 * @return bool TRUE if value was different, therefor updated in database
 	 * @throws \InvalidArgumentException if $userId, $app or $key is invalid (too long, or empty string)

@@ -42,7 +42,7 @@ interface IManager {
 	 *
 	 * @since 30.0.0
 	 *
-	 * @return array<string,String> collection of provider id and label ['jmap' => 'JMap Connector']
+	 * @return array<string,string> collection of provider id and label ['jmap' => 'JMap Connector']
 	 */
 	public function types(): array;
 

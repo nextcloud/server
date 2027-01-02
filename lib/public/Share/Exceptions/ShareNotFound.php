@@ -16,9 +16,7 @@ namespace OCP\Share\Exceptions;
 class ShareNotFound extends GenericShareException {
 	/**
 	 * @param string $message
-	 * @param string $hint
-	 * @param int $code
-	 * @param \Exception|null $previous
+	 * @param mixed ...$arguments remaining arguments of {@see GenericShareException::__construct()}
 	 * @since 9.0.0
 	 */
 	public function __construct($message = '', ...$arguments) {

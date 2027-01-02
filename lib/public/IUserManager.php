@@ -282,7 +282,7 @@ interface IUserManager {
 	 * federation user (e.g. the "deleted by" user of a federated share) that has no
 	 * local account.
 	 *
-	 * @param \OCP\Federation\ICloudId $federatedUserId A cloud ID of the federated user
+	 * @param \OCP\Federation\ICloudId $cloudId A cloud ID of the federated user
 	 * @return IUser
 	 * @since 35.0.0
 	 */
