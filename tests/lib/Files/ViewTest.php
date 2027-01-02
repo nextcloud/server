@@ -170,9 +170,6 @@ class ViewTest extends \Test\TestCase {
 		$setupManager = Server::get(SetupManager::class);
 		$setupManager->setupRoot();
 
-		$mountProviderCollection = Server::get(IMountProviderCollection::class);
-		self::invokePrivate($mountProviderCollection, 'providers', [[]]);
-
 		parent::tearDown();
 	}
 
