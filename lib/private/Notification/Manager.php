@@ -13,6 +13,7 @@ use OC\AppFramework\Bootstrap\Coordinator;
 use OCA\Notifications\App;
 use OCP\ICache;
 use OCP\ICacheFactory;
+use OCP\Import\IImportScope;
 use OCP\IUserManager;
 use OCP\Lockdown\ILockdownManager;
 use OCP\Notification\AlreadyProcessedException;
@@ -64,6 +65,7 @@ class Manager implements IManager {
 		private Coordinator $coordinator,
 		private IRichTextFormatter $richTextFormatter,
 		private ILockdownManager $lockdownManager,
+		private IImportScope $importScope,
 	) {
 		$this->cache = $cacheFactory->createDistributed('notifications');
 
@@ -305,6 +307,10 @@ class Manager implements IManager {
 	public function notify(INotification $notification): void {
 		if (!$notification->isValid()) {
 			throw new IncompleteNotificationException('The given notification is invalid');
+		}
+
+		if ($this->importScope->isActive()) {
+			return;
 		}
 
 		$apps = $this->getApps();

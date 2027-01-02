@@ -10061,18 +10061,6 @@
 			return $manager;
 		}]]></code>
       <code><![CDATA[static function (Server $c) {
-			$l10n = $c->get(IFactory::class)->get('lib');
-			return new \OC\Activity\Manager(
-				$c->get(IRequest::class),
-				$c->get(IUserSession::class),
-				$c->get(IConfig::class),
-				$c->get(IValidator::class),
-				$c->get(IRichTextFormatter::class),
-				$l10n,
-				$c->get(ITimeFactory::class),
-			);
-		}]]></code>
-      <code><![CDATA[static function (Server $c) {
 			$language = $c->get(IConfig::class)->getUserValue($c->get(ISession::class)->get('user_id'), 'core', 'lang', null);
 
 			return new DateTimeFormatter(
