@@ -13,6 +13,7 @@ use OC\Notification\Action;
 use OC\Notification\Notification;
 use OCP\Notification\IAction;
 use OCP\Notification\INotification;
+use OCP\Notification\InvalidValueException;
 use OCP\RichObjectStrings\IRichTextFormatter;
 use OCP\RichObjectStrings\IValidator;
 use Test\TestCase;
@@ -509,6 +510,17 @@ class NotificationTest extends TestCase {
 		$this->assertSame($this->notification, $this->notification->addParsedAction($action1));
 
 		$this->assertEquals([$action2, $action1, $action1], $this->notification->getParsedActions());
+	}
+
+	public function testParsedMaxAge(): void {
+		$this->assertSame(0, $this->notification->getParsedMaxAge());
+		$this->assertSame($this->notification, $this->notification->setParsedMaxAge(300));
+		$this->assertSame(300, $this->notification->getParsedMaxAge());
+		$this->notification->setParsedMaxAge(PHP_INT_MAX);
+		$this->assertSame(30 * 24 * 60 * 60, $this->notification->getParsedMaxAge());
+
+		$this->expectException(InvalidValueException::class);
+		$this->notification->setParsedMaxAge(-1);
 	}
 
 	public static function dataIsValid(): array {

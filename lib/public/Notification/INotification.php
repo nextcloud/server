@@ -287,6 +287,35 @@ interface INotification {
 	public function isPriorityNotification(): bool;
 
 	/**
+	 * Allow to reuse the prepared notification for the given number of seconds
+	 *
+	 * To be set in {@see INotifier::prepare()}. During this time the notifier is
+	 * not asked again, when the same user requests the notification in the same
+	 * language. The parsed texts, parameters, links and actions are stored in the
+	 * distributed cache meanwhile.
+	 *
+	 * Do not set it when the notification
+	 * - shows something the user could lose access to, also when code of other
+	 *   apps checks the access, for example activity providers
+	 * - can be outdated without a call of {@see IManager::markProcessed()}
+	 * - depends on the current time, the client or the session
+	 *
+	 * Without a call the notification is prepared for every request.
+	 *
+	 * @param non-negative-int $seconds More than 30 days are reduced to 30 days
+	 * @return $this
+	 * @throws InvalidValueException if the number of seconds is negative
+	 * @since 36.0.0
+	 */
+	public function setParsedMaxAge(int $seconds): INotification;
+
+	/**
+	 * @return non-negative-int Number of seconds the prepared notification can be reused, 0 if it can not
+	 * @since 36.0.0
+	 */
+	public function getParsedMaxAge(): int;
+
+	/**
 	 * @return IAction
 	 * @since 9.0.0
 	 */
