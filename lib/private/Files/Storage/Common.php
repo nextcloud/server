@@ -608,6 +608,7 @@ abstract class Common implements Storage, ILockingStorage, IWriteStreamStorage, 
 		} else {
 			$source = $sourceStorage->fopen($sourceInternalPath, 'r');
 			$result = false;
+			$writeException = null;
 			if ($source) {
 				try {
 					$this->writeStream($targetInternalPath, $source);
@@ -617,6 +618,7 @@ abstract class Common implements Storage, ILockingStorage, IWriteStreamStorage, 
 					throw new ForbiddenException($e->getMessage(), false, $e);
 				} catch (\Exception $e) {
 					Server::get(LoggerInterface::class)->warning('Failed to copy stream to storage', ['exception' => $e]);
+					$writeException = $e;
 				}
 			}
 
@@ -627,9 +629,17 @@ abstract class Common implements Storage, ILockingStorage, IWriteStreamStorage, 
 
 			if (!$result) {
 				// delete partially written target file
-				$this->unlink($targetInternalPath);
+				try {
+					$this->unlink($targetInternalPath);
+				} catch (\Exception $e) {
+					Server::get(LoggerInterface::class)->warning('Failed to delete partially written target file', ['exception' => $e]);
+				}
 				// delete cache entry that was created by fopen
 				$this->getCache()->remove($targetInternalPath);
+
+				if ($writeException instanceof InvalidPathException) {
+					throw $writeException;
+				}
 			}
 		}
 		return (bool)$result;

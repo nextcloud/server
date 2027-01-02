@@ -15,6 +15,7 @@ use Icewind\SMB\Exception\ConnectException;
 use Icewind\SMB\Exception\Exception;
 use Icewind\SMB\Exception\ForbiddenException;
 use Icewind\SMB\Exception\InvalidArgumentException;
+use Icewind\SMB\Exception\InvalidPathException;
 use Icewind\SMB\Exception\InvalidTypeException;
 use Icewind\SMB\Exception\NotFoundException;
 use Icewind\SMB\Exception\OutOfSpaceException;
@@ -405,7 +406,7 @@ class SMB extends Common implements INotifyStorage {
 				$this->share->del($path);
 				return true;
 			}
-		} catch (NotFoundException $e) {
+		} catch (NotFoundException|InvalidPathException $e) {
 			return false;
 		} catch (ForbiddenException $e) {
 			return false;
@@ -498,6 +499,8 @@ class SMB extends Common implements INotifyStorage {
 		} catch (OutOfSpaceException $e) {
 			$this->logger->warning('Failed to open ' . $path . ' on ' . $this->getId() . ', out of space.', ['exception' => $e]);
 			throw new EntityTooLargeException('not enough available space to create file', 0, $e);
+		} catch (InvalidPathException $e) {
+			throw new \OCP\Files\InvalidPathException($e->getMessage(), 0, $e);
 		} catch (ConnectException $e) {
 			$this->logger->error('Error while opening file ' . $path . ' on ' . $this->getId(), ['exception' => $e]);
 			throw new StorageNotAvailableException($e->getMessage(), (int)$e->getCode(), $e);
