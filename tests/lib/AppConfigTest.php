@@ -9,12 +9,19 @@ declare(strict_types=1);
 namespace Test;
 
 use OC\AppConfig;
+use OC\AppFramework\Bootstrap\Coordinator;
+use OC\AppFramework\Bootstrap\RegistrationContext;
 use OC\Config\ConfigManager;
 use OC\Config\PresetManager;
 use OC\Memcache\Factory as CacheFactory;
 use OCP\DB\IResult;
 use OCP\DB\QueryBuilder\IExpressionBuilder;
+use OCP\Config\Lexicon\Entry;
+use OCP\Config\Lexicon\ILexicon;
+use OCP\Config\Lexicon\Strictness;
+use OCP\Config\ValueType;
 use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\IAppConfig;
 use OCP\ICache;
 use OCP\IConfig;
 use OCP\IDBConnection;
@@ -230,5 +237,46 @@ class AppConfigTest extends TestCase {
 			'jwt_secret' => IConfig::SENSITIVE_VALUE,
 			'jwt_header' => 'AuthorizationJwt',
 		], $config->getFilteredValues('eurooffice'));
+	}
+
+	public function testGetAllValuesReturnsSensitiveLexiconArrayAsArray(): void {
+		$lexicon = $this->createMock(ILexicon::class);
+		$lexicon->method('getAppConfigs')->willReturn([
+			new Entry('stun_servers', ValueType::ARRAY, flags: IAppConfig::FLAG_SENSITIVE),
+		]);
+		$lexicon->method('getStrictness')->willReturn(Strictness::IGNORE);
+
+		$registrationContext = $this->createMock(RegistrationContext::class);
+		$registrationContext->method('getConfigLexicon')->with('spreed')->willReturn($lexicon);
+		$coordinator = $this->createMock(Coordinator::class);
+		$coordinator->method('getRegistrationContext')->willReturn($registrationContext);
+		$this->overwriteService(Coordinator::class, $coordinator);
+
+		$this->localCache->expects(self::atLeastOnce())
+			->method('get')
+			->with('OC\\AppConfig')
+			->willReturn([
+				'fastCache' => [
+					'spreed' => [
+						'stun_servers' => '["stun.example.org:3478"]',
+					],
+				],
+				'lazyCache' => [
+					'spreed' => [],
+				],
+				'valueTypes' => [
+					'spreed' => [
+						'stun_servers' => AppConfig::VALUE_ARRAY,
+					],
+				],
+			]);
+
+		$this->connection->expects(self::never())->method('getQueryBuilder');
+		$config = $this->getAppConfig(true);
+
+		$this->assertSame(
+			['stun.example.org:3478'],
+			$config->getAllValues('spreed')['stun_servers'],
+		);
 	}
 }

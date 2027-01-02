@@ -620,7 +620,7 @@ class AppConfig implements IAppConfig {
 		$this->matchAndApplyLexiconDefinition($app, $key, $ignorable, $type);
 		if ($type !== self::VALUE_MIXED) {
 			// a modified $type means config key is set in Lexicon
-			return $type;
+			return $type & ~self::VALUE_SENSITIVE;
 		}
 
 		$this->assertParams($app, $key);
