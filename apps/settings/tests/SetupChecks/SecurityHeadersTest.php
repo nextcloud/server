@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Settings\Tests\SetupChecks;
 
 use OCA\Settings\SetupChecks\SecurityHeaders;
+use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
 use OCP\IConfig;
@@ -61,6 +62,25 @@ class SecurityHeadersTest extends TestCase {
 		$result = $this->setupcheck->run();
 		$this->assertMatchesRegularExpression('/^Could not check that your web server serves security headers correctly/', $result->getDescription());
 		$this->assertEquals(SetupResult::WARNING, $result->getSeverity());
+	}
+
+	public function testNoHttpFallbackWhenHttpsFails(): void {
+		$this->config->method('getSystemValue')->with('trusted_domains', [])->willReturn(['nextcloud.local']);
+		$this->urlGenerator->method('getBaseUrl')->willReturn('http://nextcloud.local');
+		$this->urlGenerator->method('linkToRoute')->with('heartbeat')->willReturn('/heartbeat');
+		$client = $this->createMock(IClient::class);
+		$this->clientService->method('newClient')->willReturn($client);
+		$requests = [];
+		$client->method('request')->willReturnCallback(static function (string $method, string $url, array $options) use (&$requests): never {
+			$requests[] = [$url, $options['allow_redirects']['protocols'] ?? []];
+			throw new \RuntimeException('Connection timed out');
+		});
+
+		$check = new SecurityHeaders($this->l10n, $this->config, $this->urlGenerator, $this->clientService, $this->logger);
+		$result = $check->run();
+		$this->assertSame([['https://nextcloud.local/heartbeat', ['https']]], $requests);
+		$this->assertSame(SetupResult::INFO, $result->getSeverity());
+		$this->assertStringContainsString('over HTTPS', $result->getDescription());
 	}
 
 	public function testAllHeadersMissing(): void {
