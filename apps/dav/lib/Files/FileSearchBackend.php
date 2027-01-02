@@ -7,6 +7,7 @@
 
 namespace OCA\DAV\Files;
 
+use OC\Files\Search\InvalidSearchQueryException;
 use OC\Files\Search\SearchBinaryOperator;
 use OC\Files\Search\SearchComparison;
 use OC\Files\Search\SearchOrder;
@@ -33,6 +34,7 @@ use OCP\FilesMetadata\IMetadataQuery;
 use OCP\FilesMetadata\Model\IMetadataValueWrapper;
 use OCP\IUser;
 use OCP\Share\IManager;
+use Sabre\DAV\Exception\BadRequest;
 use Sabre\DAV\Exception\NotFound;
 use Sabre\DAV\INode;
 use SearchDAV\Backend\ISearchBackend;
@@ -148,13 +150,13 @@ class FileSearchBackend implements ISearchBackend {
 
 	private function getFolderForPath(?string $path = null): Folder {
 		if ($path === null) {
-			throw new \InvalidArgumentException('Using uri\'s as scope is not supported, please use a path relative to the search arbiter instead');
+			throw new InvalidSearchQueryException('Using uri\'s as scope is not supported, please use a path relative to the search arbiter instead');
 		}
 
 		$node = $this->tree->getNodeForPath($path);
 
 		if (!$node instanceof Directory) {
-			throw new \InvalidArgumentException('Search is only supported on directories');
+			throw new InvalidSearchQueryException('Search is only supported on directories');
 		}
 
 		$fileInfo = $node->getFileInfo();
@@ -169,9 +171,17 @@ class FileSearchBackend implements ISearchBackend {
 	 */
 	#[\Override]
 	public function search(Query $search): array {
+		try {
+			return $this->searchInternal($search);
+		} catch (InvalidSearchQueryException $e) {
+			throw new BadRequest($e->getMessage(), 0, $e);
+		}
+	}
+
+	private function searchInternal(Query $search): array {
 		switch (count($search->from)) {
 			case 0:
-				throw new \InvalidArgumentException('You need to specify a scope for the search.');
+				throw new InvalidSearchQueryException('You need to specify a scope for the search.');
 				break;
 			case 1:
 				$scope = $search->from[0];
@@ -348,7 +358,7 @@ class FileSearchBackend implements ISearchBackend {
 		foreach ($query->select as $searchProperty) {
 			try {
 				$selectFields[] = $this->mapPropertyNameToColumn($searchProperty);
-			} catch (\InvalidArgumentException) {
+			} catch (InvalidSearchQueryException) {
 				// property does not represent a column on DB
 			}
 		}
@@ -363,13 +373,13 @@ class FileSearchBackend implements ISearchBackend {
 			if ($ownerProp === $this->user->getUID()) {
 				$limitHome = true;
 			} else {
-				throw new \InvalidArgumentException("Invalid search value for '{http://owncloud.org/ns}owner-id', only the current user id is allowed");
+				throw new InvalidSearchQueryException("Invalid search value for '{http://owncloud.org/ns}owner-id', only the current user id is allowed");
 			}
 		}
 
 		$operatorCount = $this->countSearchOperators($query->where);
 		if ($operatorCount > self::OPERATOR_LIMIT) {
-			throw new \InvalidArgumentException('Invalid search query, maximum operator limit of ' . self::OPERATOR_LIMIT . ' exceeded, got ' . $operatorCount . ' operators');
+			throw new InvalidSearchQueryException('Invalid search query, maximum operator limit of ' . self::OPERATOR_LIMIT . ' exceeded, got ' . $operatorCount . ' operators');
 		}
 
 		/** @var SearchBinaryOperator|SearchComparison */
@@ -430,16 +440,16 @@ class FileSearchBackend implements ISearchBackend {
 			case Operator::OPERATION_LESS_THAN:
 			case Operator::OPERATION_IS_LIKE:
 				if (count($operator->arguments) !== 2) {
-					throw new \InvalidArgumentException('Invalid number of arguments for ' . $trimmedType . ' operation');
+					throw new InvalidSearchQueryException('Invalid number of arguments for ' . $trimmedType . ' operation');
 				}
 				if (!($operator->arguments[1] instanceof Literal)) {
-					throw new \InvalidArgumentException('Invalid argument 2 for ' . $trimmedType . ' operation, expected literal');
+					throw new InvalidSearchQueryException('Invalid argument 2 for ' . $trimmedType . ' operation, expected literal');
 				}
 				$value = $operator->arguments[1]->value;
 				// no break
 			case Operator::OPERATION_IS_DEFINED:
 				if (!($operator->arguments[0] instanceof SearchPropertyDefinition)) {
-					throw new \InvalidArgumentException('Invalid argument 1 for ' . $trimmedType . ' operation, expected property');
+					throw new InvalidSearchQueryException('Invalid argument 1 for ' . $trimmedType . ' operation, expected property');
 				}
 				$property = $operator->arguments[0];
 
@@ -453,7 +463,7 @@ class FileSearchBackend implements ISearchBackend {
 				try {
 					$castedValue = $this->castValue($property, $value ?? '');
 				} catch (\Error $e) {
-					throw new \InvalidArgumentException('Invalid property value for ' . $property->name, previous: $e);
+					throw new InvalidSearchQueryException('Invalid property value for ' . $property->name, previous: $e);
 				}
 
 				if ($field === 'name') {
@@ -483,7 +493,7 @@ class FileSearchBackend implements ISearchBackend {
 			case Operator::OPERATION_IS_COLLECTION:
 				return new SearchComparison('eq', 'mimetype', ICacheEntry::DIRECTORY_MIMETYPE);
 			default:
-				throw new \InvalidArgumentException('Unsupported operation ' . $trimmedType . ' (' . $operator->type . ')');
+				throw new InvalidSearchQueryException('Unsupported operation ' . $trimmedType . ' (' . $operator->type . ')');
 		}
 	}
 
@@ -512,7 +522,7 @@ class FileSearchBackend implements ISearchBackend {
 			case FilesPlugin::INTERNAL_FILEID_PROPERTYNAME:
 				return 'fileid';
 			default:
-				throw new \InvalidArgumentException('Unsupported property for search or order: ' . $property->name);
+				throw new InvalidSearchQueryException('Unsupported property for search or order: ' . $property->name);
 		}
 	}
 
@@ -571,13 +581,13 @@ class FileSearchBackend implements ISearchBackend {
 
 								return $value;
 							} else {
-								throw new \InvalidArgumentException("searching by '$propertyName' is only allowed with a literal value");
+								throw new InvalidSearchQueryException("searching by '$propertyName' is only allowed with a literal value");
 							}
 						} else {
-							throw new \InvalidArgumentException("searching by '$propertyName' is not allowed inside a '{DAV:}or' or '{DAV:}not'");
+							throw new InvalidSearchQueryException("searching by '$propertyName' is not allowed inside a '{DAV:}or' or '{DAV:}not'");
 						}
 					} else {
-						throw new \InvalidArgumentException("searching by '$propertyName' is only allowed inside a '$comparison'");
+						throw new InvalidSearchQueryException("searching by '$propertyName' is only allowed inside a '$comparison'");
 					}
 				} else {
 					return null;

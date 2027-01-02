@@ -7,6 +7,7 @@
 
 namespace OC\Files\Cache;
 
+use OC\Files\Search\InvalidSearchQueryException;
 use OCP\DB\QueryBuilder\IParameter;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\DB\QueryBuilder\IQueryFunction;
@@ -138,7 +139,7 @@ class SearchBuilder {
 					if ($negativeOperator instanceof ISearchComparison) {
 						return $this->searchComparisonToDBExpr($builder, $negativeOperator, self::SEARCH_OPERATOR_NEGATIVE_MAP, $metadataQuery);
 					} else {
-						throw new \InvalidArgumentException('Binary operators inside "not" is not supported');
+						throw new InvalidSearchQueryException('Binary operators inside "not" is not supported');
 					}
 					// no break
 				case ISearchBinaryOperator::OPERATOR_AND:
@@ -146,12 +147,12 @@ class SearchBuilder {
 				case ISearchBinaryOperator::OPERATOR_OR:
 					return call_user_func_array([$expr, 'orX'], $this->searchOperatorArrayToDBExprArray($builder, $operator->getArguments(), $metadataQuery));
 				default:
-					throw new \InvalidArgumentException('Invalid operator type: ' . $operator->getType());
+					throw new InvalidSearchQueryException('Invalid operator type: ' . $operator->getType());
 			}
 		} elseif ($operator instanceof ISearchComparison) {
 			return $this->searchComparisonToDBExpr($builder, $operator, self::SEARCH_OPERATOR_MAP, $metadataQuery);
 		} else {
-			throw new \InvalidArgumentException('Invalid operator type: ' . get_class($operator));
+			throw new InvalidSearchQueryException('Invalid operator type: ' . get_class($operator));
 		}
 	}
 
@@ -181,7 +182,7 @@ class SearchBuilder {
 			$queryOperator = $operatorMap[$type];
 			return $builder->expr()->$queryOperator($field, $this->getParameterForValue($builder, $value, $paramType));
 		} else {
-			throw new \InvalidArgumentException('Invalid operator type: ' . $comparison->getType());
+			throw new InvalidSearchQueryException('Invalid operator type: ' . $comparison->getType());
 		}
 	}
 
@@ -226,7 +227,7 @@ class SearchBuilder {
 					$value = $this->mimetypeLoader->getId($matches[1]);
 					$type = ISearchComparison::COMPARE_EQUAL;
 				} elseif (str_contains($value, '%')) {
-					throw new \InvalidArgumentException('Unsupported query value for mimetype: ' . $value . ', only values in the format "mime/type" or "mime/%" are supported');
+					throw new InvalidSearchQueryException('Unsupported query value for mimetype: ' . $value . ', only values in the format "mime/type" or "mime/%" are supported');
 				} else {
 					$value = $this->mimetypeLoader->getId($value);
 					$type = ISearchComparison::COMPARE_EQUAL;
@@ -277,25 +278,25 @@ class SearchBuilder {
 		];
 
 		if (!isset(self::FIELD_TYPES[$operator->getField()])) {
-			throw new \InvalidArgumentException('Unsupported comparison field ' . $operator->getField());
+			throw new InvalidSearchQueryException('Unsupported comparison field ' . $operator->getField());
 		}
 		$type = self::FIELD_TYPES[$operator->getField()];
 		if ($operator->getType() === ISearchComparison::COMPARE_IN) {
 			if (!is_array($operator->getValue())) {
-				throw new \InvalidArgumentException('Invalid type for field ' . $operator->getField());
+				throw new InvalidSearchQueryException('Invalid type for field ' . $operator->getField());
 			}
 			foreach ($operator->getValue() as $arrayValue) {
 				if (gettype($arrayValue) !== $type) {
-					throw new \InvalidArgumentException('Invalid type in array for field ' . $operator->getField());
+					throw new InvalidSearchQueryException('Invalid type in array for field ' . $operator->getField());
 				}
 			}
 		} else {
 			if (gettype($operator->getValue()) !== $type) {
-				throw new \InvalidArgumentException('Invalid type for field ' . $operator->getField());
+				throw new InvalidSearchQueryException('Invalid type for field ' . $operator->getField());
 			}
 		}
 		if (!in_array($operator->getType(), $comparisons[$operator->getField()], true)) {
-			throw new \InvalidArgumentException('Unsupported comparison for field  ' . $operator->getField() . ': ' . $operator->getType());
+			throw new InvalidSearchQueryException('Unsupported comparison for field  ' . $operator->getField() . ': ' . $operator->getType());
 		}
 	}
 
@@ -309,7 +310,7 @@ class SearchBuilder {
 		$paramType = $knownMetadata->getType($field) === 'int' ? 'integer' : 'string';
 
 		if (!$isIndex) {
-			throw new \InvalidArgumentException('Cannot search non indexed metadata key');
+			throw new InvalidSearchQueryException('Cannot search non indexed metadata key');
 		}
 
 		switch ($operator->getExtra()) {
@@ -318,7 +319,7 @@ class SearchBuilder {
 				$field = $metadataQuery->getMetadataValueField($field);
 				break;
 			default:
-				throw new \InvalidArgumentException('Invalid extra type: ' . $operator->getExtra());
+				throw new InvalidSearchQueryException('Invalid extra type: ' . $operator->getExtra());
 		}
 
 		return [$field, $value, $type, $paramType];
