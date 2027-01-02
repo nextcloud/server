@@ -24,7 +24,7 @@ This file is generated from multiple sources. Included packages:
 	- version: 4.29.6
 	- license: MIT
 - browserslist-useragent-regexp
-	- version: 5.0.0
+	- version: 5.0.1
 	- license: MIT
 - caniuse-lite
 	- version: 1.0.30001826
