@@ -3019,6 +3019,43 @@ class ManagerTest extends \Test\TestCase {
 		$this->assertEquals($expected, $res);
 	}
 
+	public function testGroupDeletedReindexesSharingGroupLists(): void {
+		$this->config->method('getAppValue')
+			->willReturnMap([
+				['core', 'shareapi_exclude_groups_list', '', json_encode(['a', 'b'])],
+				['core', 'shareapi_allow_links_exclude_groups', '', json_encode(['a', 'c'])],
+				['core', 'shareapi_enforce_links_password_excluded_groups', '', json_encode(['x'])],
+				['core', 'shareapi_only_share_with_group_members_exclude_group_list', '', json_encode(['a'])],
+			]);
+
+		$written = [];
+		$this->config->method('setAppValue')
+			->willReturnCallback(function (string $app, string $key, string $value) use (&$written): void {
+				$written[$key] = $value;
+			});
+
+		$this->manager->groupDeleted('a');
+
+		$this->assertSame([
+			'shareapi_exclude_groups_list' => '["b"]',
+			'shareapi_allow_links_exclude_groups' => '["c"]',
+			'shareapi_only_share_with_group_members_exclude_group_list' => '[]',
+		], $written);
+	}
+
+	public function testGroupDeletedLeavesUnrelatedListsAlone(): void {
+		$this->config->method('getAppValue')
+			->willReturnMap([
+				['core', 'shareapi_exclude_groups_list', '', json_encode(['b'])],
+				['core', 'shareapi_allow_links_exclude_groups', '', ''],
+				['core', 'shareapi_enforce_links_password_excluded_groups', '', 'not json'],
+				['core', 'shareapi_only_share_with_group_members_exclude_group_list', '', json_encode(['b'])],
+			]);
+		$this->config->expects($this->never())->method('setAppValue');
+
+		$this->manager->groupDeleted('a');
+	}
+
 	public static function dataCanShare() {
 		$data = [];
 
