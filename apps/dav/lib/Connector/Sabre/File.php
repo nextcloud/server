@@ -32,6 +32,7 @@ use OCP\Files\LockNotAcquiredException;
 use OCP\Files\NotEnoughSpaceException;
 use OCP\Files\NotFoundException;
 use OCP\Files\NotPermittedException;
+use OCP\Files\Storage\IReliableEtagStorage;
 use OCP\Files\Storage\IStorage;
 use OCP\Files\Storage\IWriteStreamStorage;
 use OCP\Files\StorageNotAvailableException;
@@ -358,6 +359,10 @@ class File extends Node implements IFile {
 	}
 
 	private function finalizeUpload(IStorage $storage, string $internalPath, bool $exists, ?View $view): void {
+		// The new content bypassed the view, so the cache still holds the entry from before the write.
+		$previousEntry = $exists ? $storage->getCache()->get($internalPath) : false;
+		$previousEtag = $previousEntry !== false ? $previousEntry->getEtag() : '';
+
 		// Since we skipped the view for the final publish step, finalize the file
 		// state explicitly here: update cache/bookkeeping, persist metadata, then
 		// downgrade to a shared lock before emitting post-write hooks so listeners
@@ -391,6 +396,17 @@ class File extends Node implements IFile {
 			$fileInfoUpdate['checksum'] = trim($checksumHeader);
 		} elseif ($this->getChecksum() !== null && $this->getChecksum() !== '') {
 			$fileInfoUpdate['checksum'] = '';
+		}
+
+		// An overwrite has to change the etag, or a client can still use If-Match with the old one.
+		// The scanner keeps the cached etag while the storage mtime is unchanged, and the mtime only
+		// has a precision of one second. A local etag also comes back when a client sends the
+		// previous mtime for content of the same size.
+		if ($previousEtag !== '' && !$storage->instanceOfStorage(IReliableEtagStorage::class)) {
+			$entry = $storage->getCache()->get($internalPath);
+			if ($entry !== false && $entry->getEtag() === $previousEtag) {
+				$fileInfoUpdate['etag'] = uniqid();
+			}
 		}
 
 		$this->fileView->putFileInfo($this->path, $fileInfoUpdate);
