@@ -163,13 +163,14 @@ class QuerySearchHelper {
 		$requestedFields = array_merge(
 			$this->searchBuilder->extractRequestedFields($searchQuery->getSearchOperation()),
 			array_map(fn ($order) => $order->getField(), $searchQuery->getOrder()),
-			$searchQuery->getSelectFields(),
 		);
 
-		$joinExtendedCache = in_array('metadata_etag', $requestedFields, true)
-			|| in_array('creation_time', $requestedFields, true)
-			|| in_array('upload_time', $requestedFields, true)
-			|| in_array('last_activity', $requestedFields, true);
+		// Selected fields only matter for the extended cache, the other joins add no columns but can duplicate rows
+		$extendedCacheFields = array_merge($requestedFields, $searchQuery->getSelectFields());
+		$joinExtendedCache = in_array('metadata_etag', $extendedCacheFields, true)
+			|| in_array('creation_time', $extendedCacheFields, true)
+			|| in_array('upload_time', $extendedCacheFields, true)
+			|| in_array('last_activity', $extendedCacheFields, true);
 
 		$query = $builder->selectFileCache('file', $joinExtendedCache);
 
